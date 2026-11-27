@@ -1,21 +1,33 @@
 @import "tailwindcss";
 
+/* The site's pages outside the exam workspace. In dark mode they use the
+   workspace's own colours (#1e1e1e page, #252526 bars and cards, #3c3c3c
+   lines), so the exam list and the exam read as one site. */
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --surface: #f7f7f7;
+  --line: #e2e2e2;
+  --muted: #6b6b6b;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #1e1e1e;
+    --foreground: #e5e5e5;
+    --surface: #252526;
+    --line: #3c3c3c;
+    --muted: #a3a3a3;
   }
 }
 

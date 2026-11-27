@@ -86,6 +86,7 @@ Then open a new terminal and follow steps 5 to 8 above.
 | `npm run content` | Bundles `content/` into `generated/content.json` for the site, without solutions. Runs by itself before `dev` and `build` |
 | `npm run verify` | Checks every question: its structure, that the reference solution passes every test, and that each broken solution fails a hidden one. Needs JDK 25 |
 | `npm run test:e2e` | Browser tests (Playwright, headless Chromium). Starts its own in-memory database and a test dev server on port 3100 (built into `.next-e2e`, so it runs beside `npm run dev`, and it never uses `.env.local`'s database). The grading tests also need JDK 25. CI runs them on every push |
+| `npm run screenshot:home` | Regenerates the home page's picture of the exam workspace (`public/home/workspace.webp`): signs in with the test login, tests a Midterm 1 solution, and saves a 2× WebP. Uses the browser tests' servers |
 | `npm run test:accounts` | The account data layer against an in-memory Postgres: above all, that one account can never read or change another's data |
 | `npm run db:migrate` | Creates the tables in `db/schema.sql` in the database in `DATABASE_URL` (from `.env.local`). Safe to run again |
 | `npm run build:sandbox` | Rebuilds `public/cheerpj/sandbox.jar` from `java/sandbox` (needs JDK 25) |
@@ -544,7 +545,7 @@ A question is a folder; a new exam or course is a new folder, not new code.
 
 ```
 content/<course>/<exam>/
-  exam.json          {"title", "minutes": 60, "instructions": "markdown", "draft"?: true}
+  exam.json          {"title", "minutes": 60, "topics"?: ["chip", ...], "instructions": "markdown", "draft"?: true}
   reference.md       the reference sheet shown under every question in the exam
   sheets/<name>.md   reference sheets of their own, for questions that name one
   <nn-slug>/         one question, e.g. 03-playlist; folders sort into exam order

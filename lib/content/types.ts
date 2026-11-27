@@ -6,6 +6,8 @@ export type ExamMeta = {
   title: string;
   /** Length of the timed attempt. */
   minutes: number;
+  /** Short labels for what the exam covers, in question order: the chips on the exam list. */
+  topics?: string[];
   /** Markdown shown on the Exam Instructions slide. */
   instructions: string;
   /** Unfinished: excused from the 100-points-per-exam rule. */

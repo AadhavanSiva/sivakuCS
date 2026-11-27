@@ -47,6 +47,8 @@ test("signed-out visitors see only the landing page and the privacy page", async
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
   await expect(page.getByText("only the last code you sent with Test or Submit")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByTestId("see-what-is-stored")).toHaveAttribute("href", "/privacy");
 
   // After signing in, the visitor lands where they were going.
   await page.goto("/attempts");

@@ -11,6 +11,7 @@
     "lint": "eslint",
     "build:sandbox": "node scripts/build-sandbox.mjs",
     "test:e2e": "playwright test",
+    "screenshot:home": "playwright test -c playwright.screenshot.config.ts",
     "check:cheerpj": "node scripts/check-cheerpj.mjs",
     "verify": "tsx scripts/verify.ts",
     "content": "tsx scripts/build-content.ts",
@@ -42,6 +43,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "sharp": "0.35.5",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"

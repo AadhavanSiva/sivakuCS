@@ -79,6 +79,9 @@ function checkExam(dir: string, meta: ExamMeta, questionPoints: number[], proble
   if (typeof meta.title !== "string" || !meta.title) problems.push("exam.json: needs a title");
   if (!(meta.minutes > 0)) problems.push("exam.json: minutes must be a positive number");
   if (typeof meta.instructions !== "string") problems.push("exam.json: needs instructions");
+  if (meta.topics !== undefined && !(Array.isArray(meta.topics) && meta.topics.every((t) => typeof t === "string" && t.trim()))) {
+    problems.push("exam.json: topics must be a list of short labels");
+  }
   if (!existsSync(join(dir, "reference.md"))) problems.push("reference.md is missing");
   if (questionPoints.length === 0) problems.push("no questions (folders named like 01-some-name or slot-01/variant-a)");
   const total = questionPoints.reduce((a, b) => a + b, 0);
