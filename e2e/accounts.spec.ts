@@ -47,6 +47,9 @@ test("signed-out visitors see only the landing page and the privacy page", async
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
   await expect(page.getByText("only the last code you sent with Test or Submit")).toBeVisible();
+  // V2: the privacy page says, word for word, who can see what (plan section 4).
+  const OWNER_CAN_SEE = "The site owner can see your name, email, scores and submitted code. Other students can't.";
+  await expect(page.getByTestId("owner-can-see")).toHaveText(OWNER_CAN_SEE);
   await page.goto("/");
   await expect(page.getByTestId("see-what-is-stored")).toHaveAttribute("href", "/privacy");
 

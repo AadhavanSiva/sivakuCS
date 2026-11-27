@@ -6,10 +6,11 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 
-export async function startTestPostgres(port: number) {
+/** schema: the SQL to start from; an older one lets a test check upgrading it. */
+export async function startTestPostgres(port: number, schema = "db/schema.sql") {
   const db = new PGlite("memory://");
   await db.waitReady;
-  await db.exec(readFileSync("db/schema.sql", "utf8"));
+  await db.exec(readFileSync(schema, "utf8"));
   // PGlite runs one session; with one connection at a time a transaction
   // can never interleave with another client's queries.
   const server = new PGLiteSocketServer({ db, port, host: "127.0.0.1", maxConnections: 1 });

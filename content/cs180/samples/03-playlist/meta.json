@@ -1,6 +1,10 @@
 {
   "title": "Playlist",
   "points": 6,
+  "topics": [
+    "Interfaces",
+    "Arrays"
+  ],
   "editable": [
     "Playlist.java"
   ],

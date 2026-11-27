@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { attemptInput, checkpointInput, submissionInput } from "@/lib/account-payload";
+import { attemptInput, checkpointInput, completeStats, submissionInput, withSubmitPasses } from "@/lib/account-payload";
 import { recordSubmissionAction, saveCheckpointAction, startAttemptAction } from "@/lib/actions/attempts";
 import {
   type AttemptState,
   type Checkpoint,
+  type QuestionStats,
   clearAttempt,
+  emptyStats,
   loadAttempt,
   newAttempt,
   saveAttempt,
@@ -94,6 +96,22 @@ export function Workspace({ exam, userId }: { exam: Exam; userId: string }) {
     [saveNow],
   );
 
+  /**
+   * Active time and presses: kept in the attempt and saved in the browser,
+   * without a re-render (nothing on screen shows them). Sent to the account
+   * with the next Test or Submit.
+   */
+  const recordStats = useCallback(
+    (questionId: string, change: (stats: QuestionStats) => QuestionStats) => {
+      const current = latest.current;
+      if (!current || current.submission || current.submitting) return;
+      const stats = { ...current.stats, [questionId]: change(current.stats[questionId] ?? emptyStats()) };
+      latest.current = { ...current, stats };
+      saveAttempt(which, latest.current);
+    },
+    [which],
+  );
+
   // Leaving or refreshing mid-edit: save what is pending.
   useEffect(() => {
     window.addEventListener("pagehide", saveNow);
@@ -129,12 +147,14 @@ export function Workspace({ exam, userId }: { exam: Exam; userId: string }) {
       try {
         const graded = await gradeExam(java, exam, latest.current!.files, setGradingQuestion);
         const submission = { at: Date.now(), automatic: latest.current!.submitting?.automatic ?? automatic, ...graded };
+        // A question first passed in full at Submit is passed at its active time now.
+        const stats = withSubmitPasses(completeStats(latest.current!.stats, exam.questions.map((q) => q.id)), graded.results);
         // Kept in the browser first, so nothing is lost if the account cannot be reached.
-        update((state) => ({ ...state, submitting: undefined, submission: { ...submission, saved: false } }));
+        update((state) => ({ ...state, stats, submitting: undefined, submission: { ...submission, saved: false } }));
         // Then to the account; if that fails, the results page offers to try again.
         const attemptInfo = attemptInput(exam.id, latest.current!);
         if (attemptInfo) {
-          const saved = await recordSubmissionAction(submissionInput(attemptInfo, submission)).catch(() => null);
+          const saved = await recordSubmissionAction(submissionInput(attemptInfo, submission, stats)).catch(() => null);
           if (saved?.ok) update((state) => ({ ...state, submission: state.submission && { ...state.submission, saved: true } }));
         }
         router.push(`/exams/${exam.id}/results`);
@@ -177,11 +197,23 @@ export function Workspace({ exam, userId }: { exam: Exam; userId: string }) {
 
   /** Test was pressed: keep the checkpoint here, then save it to the account. */
   function tested(questionId: string, checkpoint: Checkpoint) {
-    update((state) => ({ ...state, checkpoints: { ...state.checkpoints, [questionId]: checkpoint } }));
+    const { result } = checkpoint;
+    const fullPass = result.compiled && result.maxScore > 0 && result.score === result.maxScore;
+    update((state) => {
+      const stats = state.stats[questionId] ?? emptyStats();
+      return {
+        ...state,
+        checkpoints: { ...state.checkpoints, [questionId]: checkpoint },
+        stats:
+          fullPass && stats.firstFullPassMs === undefined
+            ? { ...state.stats, [questionId]: { ...stats, firstFullPassMs: stats.activeMs } }
+            : state.stats,
+      };
+    });
     const info = attemptInput(exam.id, latest.current!);
     if (!info) return;
     setCheckpointSync((s) => ({ ...s, [questionId]: "saving" }));
-    saveCheckpointAction(checkpointInput(info, questionId, checkpoint))
+    saveCheckpointAction(checkpointInput(info, questionId, checkpoint, latest.current!.stats[questionId]))
       .catch(() => null)
       .then((result) => {
         // A later Test of the same question may have overtaken this one.
@@ -280,6 +312,7 @@ export function Workspace({ exam, userId }: { exam: Exam; userId: string }) {
             }
             onSaveNow={saveNow}
             onTested={(checkpoint: Checkpoint) => tested(question.id, checkpoint)}
+            onStats={(change) => recordStats(question.id, change)}
           />
         ) : (
           <InstructionsSlide

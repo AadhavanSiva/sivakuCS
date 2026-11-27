@@ -1,6 +1,7 @@
 {
   "title": "Lap counter",
   "points": 8,
+  "topics": ["Swing"],
   "editable": ["LapCounterPanel.java"],
   "readOnly": ["LapCounterMain.java"],
   "mainClass": "LapCounterMain",

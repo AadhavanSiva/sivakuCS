@@ -5,7 +5,7 @@ import { Collapsible } from "@/components/Collapsible";
 import { StartingJava } from "@/components/StartingJava";
 import { Testcases } from "@/components/Testcases";
 import type { ApiMember } from "@/lib/autocomplete/reference-api";
-import type { Checkpoint } from "@/lib/attempt-storage";
+import type { Checkpoint, QuestionStats } from "@/lib/attempt-storage";
 import { filesToCompile, gradeQuestion, runOptions } from "@/lib/grading/grade";
 import type { GradeResult, Question } from "@/lib/grading/types";
 import { getJava, preloadJava, useJavaRuntime } from "@/lib/java-runtime";
@@ -13,6 +13,7 @@ import type { JavaFiles } from "@/lib/java/programs";
 import { JavaEditor } from "./JavaEditor";
 import { setCompletionContext } from "./completions";
 import { RunConsole, type RunConsoleHandle } from "./RunConsole";
+import { useActiveTime } from "./useActiveTime";
 
 export type SaveStatus = "saved" | "saving" | "failed";
 export type CheckpointSync = "saving" | "saved" | "failed";
@@ -38,6 +39,8 @@ type Props = {
   onEdit: (name: string, text: string) => void;
   onSaveNow: () => void;
   onTested: (checkpoint: Checkpoint) => void;
+  /** Active time, Run and Test presses on this question (summaries only). */
+  onStats: (change: (stats: QuestionStats) => QuestionStats) => void;
 };
 
 /**
@@ -46,8 +49,10 @@ type Props = {
  * bar, and the console with Run and Test.
  */
 export function QuestionSlide(props: Props) {
-  const { attemptId, question, number, referenceHtml, referenceApi, studentFiles, checkpoint, submitted, checkpointSync, saveStatus, lockReason, onEdit, onSaveNow, onTested } = props;
+  const { attemptId, question, number, referenceHtml, referenceApi, studentFiles, checkpoint, submitted, checkpointSync, saveStatus, lockReason, onEdit, onSaveNow, onTested, onStats } = props;
   const locked = lockReason !== undefined;
+  // Time counts only while the code can still change.
+  const activeTime = useActiveTime(!locked, (ms) => onStats((s) => ({ ...s, activeMs: s.activeMs + ms })));
   const { meta } = question;
   const tabs = [...meta.editable, ...meta.readOnly];
   const [activeTab, setActiveTab] = useState(tabs[0]);
@@ -99,6 +104,7 @@ export function QuestionSlide(props: Props) {
   });
 
   async function test() {
+    onStats((s) => ({ ...s, tests: s.tests + 1 }));
     setFeedbackOpen(true);
     setTesting(true);
     setTestError(null);
@@ -108,6 +114,8 @@ export function QuestionSlide(props: Props) {
     try {
       const files = Object.fromEntries(meta.editable.map((name) => [name, textOf(name)]));
       const result = await gradeQuestion(getJava(), question, files);
+      // The time up to this result, for a first full pass.
+      activeTime.flush();
       onTested({ files, result, at: Date.now() });
     } catch (error) {
       setTestError(error instanceof Error ? error.message : String(error));
@@ -162,7 +170,7 @@ export function QuestionSlide(props: Props) {
         </Collapsible>
       </div>
 
-      <section aria-label="Code" className="flex min-w-0 flex-1 flex-col bg-[#1e1e1e]">
+      <section aria-label="Code" className="flex min-w-0 flex-1 flex-col bg-[#1e1e1e]" {...activeTime.handlers}>
         <div role="tablist" aria-label="Files" className="flex h-9 shrink-0 items-end overflow-x-auto border-b border-[#3c3c3c] bg-[#252526]">
           {tabs.map((name) => {
             const locked = !editable.has(name);
@@ -238,7 +246,10 @@ export function QuestionSlide(props: Props) {
                   className={TEXT_BUTTON}
                   disabled={!canRun || testing || javaBroken || locked}
                   title={canRun ? `Compile and run ${mainClass}.java` : `This question has no ${mainClass}.java to run`}
-                  onClick={() => runConsole.current?.run()}
+                  onClick={() => {
+                    onStats((s) => ({ ...s, runs: s.runs + 1 }));
+                    runConsole.current?.run();
+                  }}
                 >
                   Run
                 </button>

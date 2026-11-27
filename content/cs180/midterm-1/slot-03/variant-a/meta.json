@@ -1,6 +1,10 @@
 {
   "title": "Division check",
   "points": 8,
+  "topics": [
+    "Integer division & %",
+    "Conditionals"
+  ],
   "editable": [
     "Main.java"
   ],

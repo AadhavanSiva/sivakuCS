@@ -1,6 +1,9 @@
 {
   "title": "Lighthouse notice",
   "points": 4,
+  "topics": [
+    "Output formatting"
+  ],
   "editable": [
     "Main.java"
   ],

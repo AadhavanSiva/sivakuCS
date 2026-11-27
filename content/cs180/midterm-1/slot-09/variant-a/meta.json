@@ -1,6 +1,10 @@
 {
   "title": "Routine scores",
   "points": 14,
+  "topics": [
+    "Arrays",
+    "Loops"
+  ],
   "editable": [
     "Main.java"
   ],

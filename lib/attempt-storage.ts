@@ -18,6 +18,22 @@ export type Checkpoint = {
   at: number;
 };
 
+/**
+ * How a question went, as summaries only (never keystrokes): sent to the
+ * account with each Test and with Submit.
+ */
+export type QuestionStats = {
+  /** Active time (lib/stats/active-time.ts), in milliseconds. */
+  activeMs: number;
+  /** Presses of Run and of Test. */
+  runs: number;
+  tests: number;
+  /** The active time when a Test, or Submit, first earned every point; absent until then. */
+  firstFullPassMs?: number;
+};
+
+export const emptyStats = (): QuestionStats => ({ activeMs: 0, runs: 0, tests: 0 });
+
 /** The answer to "Do you want a timer?", which starts the attempt. */
 export type TimerChoice = {
   timed: boolean;
@@ -49,6 +65,8 @@ export type AttemptState = {
   /** The student's editable files, by question id. */
   files: Record<string, JavaFiles>;
   checkpoints: Record<string, Checkpoint>;
+  /** Per question id; missing for a question not yet worked on. */
+  stats: Record<string, QuestionStats>;
   /** 0 is the instructions; 1..n are the questions. */
   slide: number;
   /**
@@ -75,7 +93,7 @@ export function randomUuid(): string {
 }
 
 export function newAttempt(): AttemptState {
-  return { id: randomUuid(), files: {}, checkpoints: {}, slide: 0 };
+  return { id: randomUuid(), files: {}, checkpoints: {}, stats: {}, slide: 0 };
 }
 
 export function loadAttempt(which: AttemptKey): AttemptState {
@@ -88,6 +106,8 @@ export function loadAttempt(which: AttemptKey): AttemptState {
       timer: parsed.timer,
       files: parsed.files ?? {},
       checkpoints: parsed.checkpoints ?? {},
+      // Attempts begun before time was tracked have none.
+      stats: parsed.stats ?? {},
       slide: Number.isInteger(parsed.slide) ? parsed.slide! : 0,
       submitting: parsed.submitting,
       submission: parsed.submission,

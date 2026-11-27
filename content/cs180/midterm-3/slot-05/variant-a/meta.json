@@ -1,6 +1,7 @@
 {
   "title": "Campsite booking",
   "points": 14,
+  "topics": ["Sockets"],
   "editable": ["CampClient.java"],
   "readOnly": ["Main.java", "CampServer.java"],
   "reference": "sockets"

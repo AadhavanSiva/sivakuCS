@@ -1,6 +1,9 @@
 {
   "title": "Member code",
   "points": 10,
+  "topics": [
+    "Strings"
+  ],
   "editable": [
     "Main.java"
   ],

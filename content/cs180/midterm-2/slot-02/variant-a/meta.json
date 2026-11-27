@@ -1,6 +1,9 @@
 {
   "title": "Seedling",
   "points": 8,
+  "topics": [
+    "Classes"
+  ],
   "editable": [
     "Seedling.java"
   ],

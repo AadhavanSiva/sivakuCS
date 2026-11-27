@@ -1,6 +1,10 @@
 {
   "title": "Temperature summary",
   "points": 13,
+  "topics": [
+    "File I/O",
+    "Output formatting"
+  ],
   "editable": [
     "Main.java"
   ],

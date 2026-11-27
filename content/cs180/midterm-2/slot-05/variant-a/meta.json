@@ -1,6 +1,10 @@
 {
   "title": "Booking",
   "points": 9,
+  "topics": [
+    "toString & equals",
+    "Output formatting"
+  ],
   "editable": [
     "Booking.java"
   ],

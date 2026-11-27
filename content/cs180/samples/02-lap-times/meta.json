@@ -1,6 +1,9 @@
 {
   "title": "Lap times",
   "points": 7,
+  "topics": [
+    "File I/O"
+  ],
   "editable": [
     "Main.java"
   ],

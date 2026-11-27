@@ -1,6 +1,7 @@
 {
   "title": "Peak reading",
   "points": 18,
+  "topics": ["Threads"],
   "editable": ["PeakWorker.java", "Peak.java"],
   "readOnly": ["Main.java", "Readings.java", "SensorReadings.java"],
   "warmUp": "Warmup",

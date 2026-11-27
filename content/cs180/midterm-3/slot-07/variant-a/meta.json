@@ -1,6 +1,7 @@
 {
   "title": "Ticket server",
   "points": 16,
+  "topics": ["Sockets", "Threads", "synchronized"],
   "editable": ["TicketServer.java"],
   "readOnly": ["Main.java", "NumberStore.java", "MemoryStore.java"],
   "warmUp": "Warmup",

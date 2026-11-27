@@ -9,6 +9,8 @@ export type QuestionMeta = {
   title: string;
   /** Sum of the case points; 4 to 18 per question (the midterms' range), 100 per exam. */
   points: number;
+  /** 1 to 3 tags from lib/content/topics.ts: the score report's chips and filter. */
+  topics?: string[];
   /** Files the student edits; their starting text is in starter/. */
   editable: string[];
   /** Files shown as locked tabs; their text is in given/. */

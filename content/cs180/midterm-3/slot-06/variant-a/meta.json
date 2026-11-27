@@ -1,6 +1,7 @@
 {
   "title": "Points keeper",
   "points": 18,
+  "topics": ["Sockets"],
   "editable": ["PointsHandler.java"],
   "readOnly": ["Main.java", "PointsServer.java"],
   "warmUp": "Warmup",

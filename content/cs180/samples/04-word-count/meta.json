@@ -1,6 +1,10 @@
 {
   "title": "Word count",
   "points": 12,
+  "topics": [
+    "Strings",
+    "Loops"
+  ],
   "editable": [
     "Main.java"
   ],

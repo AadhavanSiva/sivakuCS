@@ -4,7 +4,11 @@
 // data, even by sending the other's attempt id. Also: points come from the
 // content not the browser, only the latest code is kept, a retried Submit
 // changes nothing, and deleting an account deletes everything in it.
+// V2: names and emails, per-question time summaries (clamped, never
+// shrinking), new or repeat, the comparison with the last attempt, and an
+// in-place upgrade of a V1 database that keeps its rows.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { after, before, test } from "node:test";
 import { Pool } from "pg";
@@ -15,17 +19,20 @@ import {
   AttemptClosed,
   InvalidInput,
   deleteUser,
+  fitActiveTimes,
   getAttemptDetail,
   listAttempts,
   recordSubmission,
   saveCheckpoint,
   startAttempt,
+  touchUser,
   upsertUser,
 } from "../lib/db/attempts";
 import { type Db, poolDb } from "../lib/db/db";
 import { startTestPostgres } from "./lib/test-postgres";
 
 const exam = getExam("cs180/samples") as Exam;
+const bank = getExam("cs180/midterm-1") as Exam;
 const [q1, q2] = exam.questions;
 
 let pool: Pool;
@@ -214,4 +221,184 @@ test("the test login can never be turned on on Vercel or in production", async (
   } finally {
     process.env = saved;
   }
+});
+
+// ---- V2 -----------------------------------------------------------------
+
+test("the name and email are stored at sign-in, refreshed, and never erased by a sign-in without them", async () => {
+  const id = await upsertUser(db, "profiled", { name: "  Ada Lovelace ", email: "ada@example.com" });
+  const row = async () => (await db.query<{ name: string | null; email: string | null }>(`select name, email from users where id = $1`, [id])).rows[0];
+  assert.deepEqual(await row(), { name: "Ada Lovelace", email: "ada@example.com" });
+  assert.equal(await upsertUser(db, "profiled", { name: "Ada King", email: "ada@example.com" }), id);
+  assert.equal((await row()).name, "Ada King");
+  await upsertUser(db, "profiled");
+  assert.deepEqual(await row(), { name: "Ada King", email: "ada@example.com" });
+});
+
+const at = (examId: string, id: string, startedAt: number, timed = false) => ({ id, examId, timed, startedAt });
+const sentIn = (question: Question, passing: boolean, stats?: unknown) => ({ ...sent(question, passing), stats });
+
+test("time summaries are stored per question, kept plausible, and never lost to a sender without them", async () => {
+  const user = await upsertUser(db, "timer");
+  const id = uuid();
+  const attempt = at(bank.id, id, Date.now() - 10 * 60_000);
+  const [b1] = bank.questions;
+  // A first Test, then one claiming more time than the attempt has existed, a pass beyond it, and negative presses.
+  await saveCheckpoint(db, user, { attempt, question: sentIn(b1, false, { activeMs: 90_000, runs: 3, tests: 1, firstFullPassMs: null }) });
+  await saveCheckpoint(db, user, {
+    attempt,
+    question: sentIn(b1, true, { activeMs: 10 ** 9, runs: -4, tests: 2.6, firstFullPassMs: 10 ** 10 }),
+  });
+  let result = (await getAttemptDetail(db, user, id))!.results[0];
+  assert.equal(result.variant, "a");
+  assert.equal(result.repeat, false);
+  assert.ok(result.stats);
+  assert.ok(result.stats.activeMs <= 11 * 60_000 + 5_000 && result.stats.activeMs >= 10 * 60_000, `clamped: ${result.stats.activeMs}`);
+  assert.equal(result.stats.runs, 0);
+  assert.equal(result.stats.tests, 3);
+  assert.equal(result.stats.firstFullPassMs, result.stats.activeMs);
+
+  // A page from before V2 sends no stats: what is stored stays. The first pass never moves.
+  await saveCheckpoint(db, user, { attempt, question: sent(b1, true) });
+  await saveCheckpoint(db, user, { attempt, question: sentIn(b1, true, { activeMs: 5_000, runs: 1, tests: 9, firstFullPassMs: 1_000 }) });
+  result = (await getAttemptDetail(db, user, id))!.results[0];
+  assert.equal(result.stats?.tests, 9);
+  assert.notEqual(result.stats?.firstFullPassMs, 1_000);
+
+  // Malformed stats are refused like any other malformed input.
+  await assert.rejects(saveCheckpoint(db, user, { attempt, question: sentIn(b1, true, "lots") }), InvalidInput);
+  // Questions outside a bank have no variant.
+  const sample = uuid();
+  await saveCheckpoint(db, user, { attempt: at(exam.id, sample, Date.now() - 60_000), question: sent(q1, true) });
+  const sampleResult = (await getAttemptDetail(db, user, sample))!.results[0];
+  assert.equal(sampleResult.variant, null);
+  assert.equal(sampleResult.stats, null);
+});
+
+test("new or repeat, and the comparison with the last submitted attempt", async () => {
+  const user = await upsertUser(db, "repeater");
+  const t0 = Date.now() - 3 * 60 * 60_000;
+  const [first, second, third] = [uuid(), uuid(), uuid()];
+
+  // An unsubmitted attempt makes nothing a repeat.
+  await saveCheckpoint(db, user, { attempt: at(exam.id, first, t0), question: sent(q1, true) });
+  await recordSubmission(db, user, { attempt: at(exam.id, second, t0 + 60 * 60_000), automatic: false, questions: allQuestions([q1.id]) });
+  const secondDetail = (await getAttemptDetail(db, user, second))!;
+  assert.deepEqual(new Set(secondDetail.results.map((r) => r.repeat)), new Set([false]));
+  assert.equal(secondDetail.previous, null);
+
+  await recordSubmission(db, user, {
+    attempt: at(exam.id, third, t0 + 2 * 60 * 60_000),
+    automatic: false,
+    questions: allQuestions([q1.id, q2.id]),
+  });
+  const thirdDetail = (await getAttemptDetail(db, user, third))!;
+  assert.deepEqual(new Set(thirdDetail.results.map((r) => r.repeat)), new Set([true]));
+  assert.deepEqual(thirdDetail.previous, { id: second, score: q1.meta.points, maxScore: secondDetail.attempt.maxScore });
+  // Someone else's attempts are never "previous", and never make a repeat.
+  const other = await upsertUser(db, "repeater-2");
+  const theirs = uuid();
+  await recordSubmission(db, other, { attempt: at(exam.id, theirs, Date.now() - 60_000), automatic: false, questions: allQuestions() });
+  const theirDetail = (await getAttemptDetail(db, other, theirs))!;
+  assert.equal(theirDetail.previous, null);
+  assert.ok(theirDetail.results.every((r) => r.repeat === false));
+});
+
+test("db/schema.sql upgrades a V1 database in place: old rows stay, with no time data", async () => {
+  const v1 = await startTestPostgres(await freePort(), "scripts/fixtures/schema-v1.sql");
+  const oldPool = new Pool({ connectionString: v1.url, max: 1 });
+  const old = poolDb(oldPool);
+  try {
+    // A V1 user with two submitted attempts, written with V1's columns only.
+    const { rows } = await old.query<{ id: string }>(`insert into users (google_sub) values ('v1-user') returning id`);
+    const user = rows[0].id;
+    const [a, b] = [uuid(), uuid()];
+    for (const [i, id] of [a, b].entries()) {
+      await old.query(
+        `insert into attempts (id, user_id, exam_id, started_at, submitted_at, timed, score, max_score)
+         values ($1, $2, $3, now() - make_interval(hours => $4), now() - make_interval(hours => $4) + interval '50 minutes', true, $5, 31)`,
+        [id, user, exam.id, 10 - i, 6 + i * 6],
+      );
+      await old.query(
+        `insert into question_results (attempt_id, question_id, points, max_points, compiled, cases) values ($1, $2, $3, 6, true, '[]')`,
+        [id, q1.id, 6],
+      );
+    }
+
+    // Twice: it must be safe to run again.
+    const schema = readFileSync("db/schema.sql", "utf8");
+    await old.query(schema);
+    await old.query(schema);
+
+    const detail = (await getAttemptDetail(old, user, b))!;
+    assert.equal(detail.attempt.score, 12);
+    assert.equal(detail.results[0].points, 6);
+    assert.equal(detail.results[0].stats, null, "old results have no time data");
+    assert.equal(detail.results[0].variant, null);
+    assert.equal(detail.results[0].repeat, true, "worked out from the earlier attempt");
+    assert.deepEqual(detail.previous, { id: a, score: 6, maxScore: 31 });
+    assert.deepEqual((await old.query(`select name, email from users where id = $1`, [user])).rows[0], { name: null, email: null });
+    // And the upgraded database takes V2 writes.
+    assert.equal(await upsertUser(old, "v1-user", { name: "Old Student", email: "old@example.com" }), user);
+  } finally {
+    await oldPool.end();
+    await v1.stop();
+  }
+});
+
+test("last seen is written at sign-in, then at most once an hour", async () => {
+  const id = await upsertUser(db, "seen");
+  const seen = async () =>
+    (await db.query<{ t: Date | null }>(`select last_seen_at as t from users where id = $1`, [id])).rows[0].t;
+  assert.ok(await seen(), "set at sign-in");
+  assert.equal(await touchUser(db, id), false, "not again within the hour");
+
+  await db.query(`update users set last_seen_at = now() - interval '59 minutes' where id = $1`, [id]);
+  assert.equal(await touchUser(db, id), false);
+  await db.query(`update users set last_seen_at = now() - interval '61 minutes' where id = $1`, [id]);
+  const before = (await seen())!.getTime();
+  assert.equal(await touchUser(db, id), true);
+  assert.ok((await seen())!.getTime() > before + 60 * 60_000);
+  await db.query(`update users set last_seen_at = null where id = $1`, [id]);
+  assert.equal(await touchUser(db, id), true, "a user from before V2");
+  assert.equal(await touchUser(db, "not-a-uuid"), false);
+});
+
+test("active times scale down, in proportion, to fit the elapsed time", () => {
+  const s = (activeMs: number, firstFullPassMs: number | null = null) => ({ activeMs, runs: 1, tests: 1, firstFullPassMs });
+  const fitting = [s(60_000), null, s(30_000, 20_000)];
+  assert.equal(fitActiveTimes(fitting, 90_000), fitting, "already within: unchanged");
+  const fitted = fitActiveTimes([s(80_000), null, s(40_000, 30_000), s(0)], 60_000);
+  assert.deepEqual(fitted, [s(40_000), null, s(20_000, 15_000), s(0)]);
+  const odd = fitActiveTimes([s(1_000), s(1_000), s(1_000)], 1_000);
+  assert.ok(odd.reduce((sum, x) => sum + (x?.activeMs ?? 0), 0) <= 1_000, "rounding never goes over");
+  assert.deepEqual(fitActiveTimes([s(5_000, 5_000)], -10).map((x) => x?.activeMs), [0], "nothing left: 0");
+});
+
+test("a submission's active times never add up to more than the attempt's elapsed time", async () => {
+  const user = await upsertUser(db, "overclaimer");
+  const startedAt = Date.now() - 10 * 60_000;
+  const [b1, b2] = bank.questions;
+  const time = (activeMs: number) => ({ activeMs, runs: 0, tests: 1, firstFullPassMs: null });
+
+  // Tests: Q1 claims 8 of the 10 minutes; Q2 then claims 8 more, and gets what is left.
+  const tested = uuid();
+  await saveCheckpoint(db, user, { attempt: at(bank.id, tested, startedAt), question: sentIn(b1, false, time(8 * 60_000)) });
+  await saveCheckpoint(db, user, { attempt: at(bank.id, tested, startedAt), question: sentIn(b2, false, time(8 * 60_000)) });
+  let results = (await getAttemptDetail(db, user, tested))!.results;
+  const q = (id: string) => results.find((r) => r.questionId === id)!.stats!.activeMs;
+  assert.equal(q(b1.id), 8 * 60_000);
+  assert.ok(q(b2.id) <= 2 * 60_000 + 5_000 && q(b2.id) >= 2 * 60_000 - 5_000, `left over: ${q(b2.id)}`);
+
+  // Submit: ten questions claiming 6 minutes each, 60 in all, after 10 minutes: scaled to fit, evenly.
+  const submitted = uuid();
+  await recordSubmission(db, user, {
+    attempt: at(bank.id, submitted, startedAt),
+    automatic: false,
+    questions: bank.questions.map((question) => sentIn(question, false, time(6 * 60_000))),
+  });
+  results = (await getAttemptDetail(db, user, submitted))!.results;
+  const total = results.reduce((sum, r) => sum + r.stats!.activeMs, 0);
+  assert.ok(total <= 10 * 60_000 + 5_000 && total >= 10 * 60_000 - 5_000, `total ${total}`);
+  assert.equal(new Set(results.map((r) => r.stats!.activeMs)).size, 1, "in proportion");
 });

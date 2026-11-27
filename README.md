@@ -442,21 +442,41 @@ on `/privacy` (keep the two in step):
 
 | Table | Holds |
 |---|---|
-| `users` | Our id, the Google account id ("sub"), when they first signed in. Not the name, email or picture |
+| `users` | Our id, the Google account id ("sub"), the name and email Google gives (refreshed at each sign-in), when they first signed in, and when they were last seen signed in (written at most once an hour). Not the picture |
 | `attempts` | User, exam, started, submitted, timed, submitted automatically, score |
-| `question_results` | Per attempt and question: points and each case's pass or fail, from the latest Test or Submit, overwritten each time |
+| `question_results` | Per attempt and question: points and each case's pass or fail, from the latest Test or Submit, overwritten each time; from V2 also the variant served, new or repeat, active time, Run and Test presses, and the active time at the first full pass (all null on older rows) |
 | `submissions` | Per user and question: only the last code sent with Test or Submit, overwritten each time |
 
 The code being written stays in the browser until Test or Submit. There is
-no checkpoint history, no compiler output, no program output. Signing out
-clears the browser's copy of every attempt; deleting the account (on
-`/privacy`) deletes all four tables' rows for that user.
+no checkpoint history, no compiler output, no program output, and no
+keystrokes: time is kept as one total per question. Signing out clears the
+browser's copy of every attempt; deleting the account (on `/privacy`)
+deletes all four tables' rows for that user.
+
+The site owner can see every user's name, email, scores and code (V2 plan,
+Option B); `/privacy` says so in the words of `lib/privacy.ts` (the plan
+wants it on the sign-in page too; for now the home page only links to
+`/privacy`). Schema changes are additive (`add column if not exists`,
+nullable), so `npm run db:migrate` upgrades a database in place;
+`npm run test:accounts` checks that against the V1 schema in
+`scripts/fixtures/schema-v1.sql`.
+
+### Active time
+
+A question's **active time** (`lib/stats/active-time.ts`) counts only while
+its editor or console has focus, the tab is visible, and there was a key
+press or click there in the last 60 seconds. The workspace keeps it, with
+Run and Test presses and the active time at the first full pass, in the
+attempt's browser state, and sends it with each Test and with Submit. The
+server keeps the attempt's times, added up, within its elapsed time (start
+to Submit, or to now), scaling them down in proportion if they are not.
 
 ### How it fits together
 
 - **Sessions** are encrypted cookies (Auth.js's JWT strategy), so the
   database has no session tables. On first sign-in `auth.ts` adds the Google
-  account id to `users`, and the session carries our user id after that.
+  account id to `users` (with the name and email, refreshed at each
+  sign-in), and the session carries our user id after that.
 - **Every query is limited to the signed-in user on the server.** The
   server actions (`lib/actions/attempts.ts`) read the user from the session,
   never from the browser, and every query in `lib/db/attempts.ts` filters by
@@ -550,7 +570,8 @@ content/<course>/<exam>/
   sheets/<name>.md   reference sheets of their own, for questions that name one
   <nn-slug>/         one question, e.g. 03-playlist; folders sort into exam order
     question.md      the description and the sample (no hints, no topic label)
-    meta.json        {"title", "points", "editable": [...], "readOnly": [...],
+    meta.json        {"title", "points", "topics": [1 to 3 tags from lib/content/topics.ts],
+                      "editable": [...], "readOnly": [...],
                       "mainClass"?: "Main", "harnessClass"?: "Harness",
                       "reference"?: sheet name, "warmUp"?: helper class
                       (thread questions), "swingPanel"?: panel class (Swing)}

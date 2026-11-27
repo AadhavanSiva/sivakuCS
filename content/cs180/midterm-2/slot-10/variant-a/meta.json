@@ -1,6 +1,10 @@
 {
   "title": "Rental fleet",
   "points": 13,
+  "topics": [
+    "instanceof",
+    "Inheritance"
+  ],
   "editable": [
     "Fleet.java"
   ],

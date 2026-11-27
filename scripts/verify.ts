@@ -22,6 +22,7 @@ import {
   readFiles,
   type ExamMeta,
 } from "../lib/content/load";
+import { isTopic } from "../lib/content/topics";
 import { gradeQuestion } from "../lib/grading/grade";
 import type { GradeResult, Question } from "../lib/grading/types";
 import { LocalJava, localJavaMajor } from "./lib/local-java";
@@ -75,12 +76,19 @@ class JvmPool {
 
 type Problems = string[];
 
-function checkExam(dir: string, meta: ExamMeta, questionPoints: number[], problems: Problems) {
+function checkExam(dir: string, meta: ExamMeta, questions: Question[], problems: Problems) {
+  const questionPoints = questions.map((q) => q.meta.points);
   if (typeof meta.title !== "string" || !meta.title) problems.push("exam.json: needs a title");
   if (!(meta.minutes > 0)) problems.push("exam.json: minutes must be a positive number");
   if (typeof meta.instructions !== "string") problems.push("exam.json: needs instructions");
-  if (meta.topics !== undefined && !(Array.isArray(meta.topics) && meta.topics.every((t) => typeof t === "string" && t.trim()))) {
-    problems.push("exam.json: topics must be a list of short labels");
+  // The exam's chips: from lib/content/topics.ts, and each one tagged on at least one of its questions.
+  if (meta.topics !== undefined) {
+    if (!Array.isArray(meta.topics)) problems.push("exam.json: topics must be a list");
+    const tagged = new Set(questions.flatMap((q) => q.meta.topics ?? []));
+    for (const topic of Array.isArray(meta.topics) ? meta.topics : []) {
+      if (!isTopic(topic)) problems.push(`exam.json: "${topic}" is not a topic in lib/content/topics.ts`);
+      else if (!tagged.has(topic)) problems.push(`exam.json: no question is tagged "${topic}"`);
+    }
   }
   if (!existsSync(join(dir, "reference.md"))) problems.push("reference.md is missing");
   if (questionPoints.length === 0) problems.push("no questions (folders named like 01-some-name or slot-01/variant-a)");
@@ -97,6 +105,13 @@ function checkQuestion(dir: string, question: Question, problems: Problems) {
   if (!Number.isInteger(meta.points) || meta.points < 4 || meta.points > 18) {
     problems.push(`meta.json: points is ${meta.points}; a question is worth 4 to 18`);
   }
+  if (!Array.isArray(meta.topics) || meta.topics.length < 1 || meta.topics.length > 3) {
+    problems.push("meta.json: topics must list 1 to 3 tags from lib/content/topics.ts");
+  }
+  for (const topic of Array.isArray(meta.topics) ? meta.topics : []) {
+    if (!isTopic(topic)) problems.push(`meta.json: "${topic}" is not a topic in lib/content/topics.ts`);
+  }
+  if (new Set(meta.topics ?? []).size !== (meta.topics ?? []).length) problems.push("meta.json: a topic is listed twice");
   if (!Array.isArray(meta.editable) || meta.editable.length === 0) problems.push("meta.json: editable lists no files");
   if (!Array.isArray(meta.readOnly)) problems.push("meta.json: readOnly must be a list (it may be empty)");
 
@@ -207,7 +222,7 @@ async function main() {
       if (!inScope(exam.id)) continue;
 
       const examProblems: Problems = [];
-      checkExam(examDir, exam.meta, exam.questions.map((q) => q.meta.points), examProblems);
+      checkExam(examDir, exam.meta, exam.questions, examProblems);
       console.log(`\n${exam.id}: ${exam.meta.title}${exam.meta.draft ? " (draft)" : ""}`);
       for (const problem of examProblems) console.log(`  ✗ ${problem}`);
       failures += examProblems.length;

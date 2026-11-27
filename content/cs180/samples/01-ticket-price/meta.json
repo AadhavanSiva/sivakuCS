@@ -1,6 +1,11 @@
 {
   "title": "Ticket price",
   "points": 6,
+  "topics": [
+    "Input parsing",
+    "Conditionals",
+    "Output formatting"
+  ],
   "editable": [
     "Main.java"
   ],

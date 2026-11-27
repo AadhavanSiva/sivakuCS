@@ -1,6 +1,10 @@
 {
   "title": "Ferry ticket",
   "points": 10,
+  "topics": [
+    "Composition",
+    "Classes"
+  ],
   "editable": [
     "Ticket.java"
   ],

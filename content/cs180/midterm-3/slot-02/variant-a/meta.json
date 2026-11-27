@@ -1,6 +1,7 @@
 {
   "title": "Seed bank",
   "points": 12,
+  "topics": ["synchronized", "Threads"],
   "editable": ["SeedBank.java"],
   "readOnly": ["Main.java", "Tally.java", "MemoryTally.java"],
   "warmUp": "Warmup",

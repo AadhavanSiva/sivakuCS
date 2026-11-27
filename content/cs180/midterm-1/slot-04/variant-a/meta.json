@@ -1,6 +1,10 @@
 {
   "title": "Tram fare zones",
   "points": 9,
+  "topics": [
+    "Strings",
+    "Conditionals"
+  ],
   "editable": [
     "Main.java"
   ],

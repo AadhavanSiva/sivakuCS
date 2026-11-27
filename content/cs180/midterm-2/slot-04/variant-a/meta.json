@@ -1,6 +1,10 @@
 {
   "title": "Ledger",
   "points": 9,
+  "topics": [
+    "Interfaces",
+    "Arrays"
+  ],
   "editable": [
     "Ledger.java"
   ],

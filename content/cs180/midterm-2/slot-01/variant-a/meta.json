@@ -1,6 +1,9 @@
 {
   "title": "Hire notice",
   "points": 5,
+  "topics": [
+    "File I/O"
+  ],
   "editable": [
     "Main.java"
   ],

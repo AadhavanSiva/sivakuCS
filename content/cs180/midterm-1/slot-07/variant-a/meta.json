@@ -1,6 +1,10 @@
 {
   "title": "Backwards words",
   "points": 10,
+  "topics": [
+    "Strings",
+    "Loops"
+  ],
   "editable": [
     "Main.java"
   ],

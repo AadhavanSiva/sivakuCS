@@ -1,6 +1,10 @@
 {
   "title": "Rover battery",
   "points": 16,
+  "topics": [
+    "Loops",
+    "Conditionals"
+  ],
   "editable": [
     "Main.java"
   ],

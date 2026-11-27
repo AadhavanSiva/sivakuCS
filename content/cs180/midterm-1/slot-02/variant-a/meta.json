@@ -1,6 +1,10 @@
 {
   "title": "Weekend visitors",
   "points": 7,
+  "topics": [
+    "Input parsing",
+    "Output formatting"
+  ],
   "editable": [
     "Main.java"
   ],

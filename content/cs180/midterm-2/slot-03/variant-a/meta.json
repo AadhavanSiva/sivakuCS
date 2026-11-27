@@ -1,6 +1,10 @@
 {
   "title": "Dimmer",
   "points": 9,
+  "topics": [
+    "Classes",
+    "Conditionals"
+  ],
   "editable": [
     "Dimmer.java"
   ],

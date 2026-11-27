@@ -1,6 +1,11 @@
 {
   "title": "Table number",
   "points": 11,
+  "topics": [
+    "Exceptions",
+    "Input parsing",
+    "Loops"
+  ],
   "editable": [
     "Main.java"
   ],

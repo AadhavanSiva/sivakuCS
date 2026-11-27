@@ -1,6 +1,10 @@
 {
   "title": "Seat sales",
   "points": 12,
+  "topics": [
+    "2D arrays",
+    "Loops"
+  ],
   "editable": [
     "Main.java"
   ],
