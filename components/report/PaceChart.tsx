@@ -1,4 +1,4 @@
-import { budgetMs, formatBudget, formatDuration, paceOf, paceRatio } from "@/lib/report/pace";
+import { budgetMs, formatBudget, formatDuration, formatRatio, paceOf, paceRatio } from "@/lib/report/pace";
 import type { ReportQuestion } from "@/lib/report/report";
 
 /** The track runs from 0 to this many budgets; longer times stop at its end. */
@@ -50,7 +50,7 @@ function PaceRow({ q }: { q: ReportQuestion }) {
   const label =
     !timed
       ? `Q${q.number}: no time recorded, budget ${budget}`
-      : `Q${q.number}: ${formatDuration(q.activeMs ?? 0)} active, budget ${budget}${ratio !== null && ratio > 1 ? `, ${ratio.toFixed(1)}× budget` : ""}`;
+      : `Q${q.number}: ${formatDuration(q.activeMs ?? 0)} active, budget ${budget}${ratio !== null && ratio > 1 ? `, ${formatRatio(ratio)} budget` : ""}`;
   return (
     <div
       role="listitem"
@@ -87,7 +87,7 @@ function PaceRow({ q }: { q: ReportQuestion }) {
                 <span aria-hidden className="text-amber-400">
                   ▲{" "}
                 </span>
-                {ratio!.toFixed(1)}×
+                {formatRatio(ratio!)}
               </span>
             )}
             {pace === "far-over" && (
@@ -95,7 +95,7 @@ function PaceRow({ q }: { q: ReportQuestion }) {
                 <span aria-hidden className="text-rose-400">
                   ▲▲{" "}
                 </span>
-                {ratio!.toFixed(1)}×<span className="hidden sm:inline"> budget</span>
+                {formatRatio(ratio!)}<span className="hidden sm:inline"> budget</span>
               </span>
             )}
           </>

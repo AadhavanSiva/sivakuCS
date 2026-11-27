@@ -8,7 +8,18 @@ import { Testcases } from "@/components/Testcases";
 import { DIALOG_DANGER, DIALOG_SECONDARY, Dialog } from "@/components/workspace/Dialog";
 import { clearAttempt } from "@/lib/attempt-storage";
 import { accuracyPercent, budgetMs, formatBudget, formatChange, formatDuration, paceOf, totalActiveMs } from "@/lib/report/pace";
-import { NO_FILTER, type ReportData, type ReportFilter, type ReportQuestion, filterQuestions, reportTopics } from "@/lib/report/report";
+import {
+  NO_FILTER,
+  type ReportData,
+  type ReportFilter,
+  type ReportQuestion,
+  filterQuestions,
+  fullMarksCount,
+  overBudgetCount,
+  pointsLost,
+  reportTopics,
+  sampleFailureLabel,
+} from "@/lib/report/report";
 import { PaceChart } from "./PaceChart";
 
 export type CodeView = { files: Record<string, string>; fromThisAttempt: boolean; submittedAt: number };
@@ -29,9 +40,10 @@ type Props = {
 };
 
 /**
- * After an attempt (V2 plan, section 6): the total and how it compares with
- * the last attempt, accuracy and active time, pace against each question's
- * budget, then every question with filters, each opening to its test cases.
+ * After an attempt (V2 plan, section 6): the total, then tiles for the
+ * change since the last attempt, full marks, questions over budget and
+ * active time; where the points were lost; pace against each question's
+ * budget; then every question with filters, each opening to its test cases.
  * Shared by the results page and My attempts.
  */
 export function ScoreReport({ report, userId, kicker, testids, notice, lastCode, review }: Props) {
@@ -49,9 +61,20 @@ export function ScoreReport({ report, userId, kicker, testids, notice, lastCode,
   const timeRecorded = activeMs !== null;
   /** Recorded, but nothing at all: an attempt submitted without working on any question. */
   const noTimeSpent = activeMs === 0;
-  // A change only once there is an earlier submitted attempt to compare with (never "+0" for a first one).
-  const showChange = submitted && report.previous != null;
   const seenKnown = questions.some((q) => q.repeat !== null);
+  const lost = pointsLost(questions, submitted);
+  const overBudget = overBudgetCount(questions);
+  // A 100-point exam's score is already a percentage; others (the samples) get one.
+  const accuracy = submitted && report.maxScore !== 100 ? accuracyPercent(report.score!, report.maxScore!) : null;
+
+  /** "Where you lost points": show that question, opened, even if a filter hid it. */
+  function goTo(q: ReportQuestion) {
+    if (!filterQuestions([q], filter).length) setFilter(NO_FILTER);
+    setOpen((o) => ({ ...o, [q.id]: true }));
+    requestAnimationFrame(() =>
+      document.getElementById(rowId(testids.row, q.number))?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  }
 
   function openAll() {
     setFilter(NO_FILTER);
@@ -67,8 +90,15 @@ export function ScoreReport({ report, userId, kicker, testids, notice, lastCode,
       </header>
 
       <section className="flex flex-col gap-1">
-        <p data-testid={testids.total} className="text-4xl font-semibold tabular-nums text-neutral-100">
-          {submitted ? `${report.score} / ${report.maxScore} points` : "Not submitted"}
+        <p className="flex flex-wrap items-baseline gap-x-3">
+          <span data-testid={testids.total} className="text-4xl font-semibold tabular-nums text-neutral-100">
+            {submitted ? `${report.score} / ${report.maxScore} points` : "Not submitted"}
+          </span>
+          {accuracy !== null && (
+            <span data-testid="report-accuracy" className="text-xl tabular-nums text-neutral-400">
+              {accuracy}%
+            </span>
+          )}
         </p>
         <p data-testid={testids.when} className="text-sm text-neutral-400">
           {report.submittedAt !== null ? (
@@ -87,26 +117,73 @@ export function ScoreReport({ report, userId, kicker, testids, notice, lastCode,
         {notice}
       </section>
 
-      <dl className={`grid grid-cols-2 gap-3 ${showChange ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
-        {showChange && (
-          <Stat label="Since last attempt" testid="report-change">
-            {formatChange(report.score! - report.previous!.score)}
-          </Stat>
-        )}
-        <Stat label="Accuracy" testid="report-accuracy">
-          {submitted ? `${accuracyPercent(report.score!, report.maxScore!) ?? 0}%` : "—"}
-        </Stat>
-        <Stat label="Active time" testid="report-active-time">
-          {timeRecorded && !noTimeSpent ? (
-            formatDuration(activeMs)
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat
+          label="Since last attempt"
+          testid="report-change"
+          note={submitted && report.previous ? formatChange(report.score! - report.previous.score) : undefined}
+        >
+          {!submitted || report.previous === undefined ? (
+            <Quiet>—</Quiet>
+          ) : report.previous === null ? (
+            <Quiet>First attempt</Quiet>
           ) : (
-            <span className="text-base font-normal text-neutral-400">{noTimeSpent ? "None" : "Not recorded"}</span>
+            `${report.previous.score} → ${report.score}`
           )}
         </Stat>
-        <Stat label="Mode" testid="report-mode">
-          {report.timed ? "Timed" : "Untimed"}
+        <Stat label="Full marks" testid="report-full-marks">
+          {fullMarksCount(questions)} of {questions.length}
+        </Stat>
+        <Stat label="Over budget" testid="report-over-budget">
+          {!timeRecorded ? (
+            <Quiet>Not recorded</Quiet>
+          ) : noTimeSpent ? (
+            <Quiet>None</Quiet>
+          ) : overBudget === 0 ? (
+            "None"
+          ) : (
+            `${overBudget} question${overBudget === 1 ? "" : "s"}`
+          )}
+        </Stat>
+        <Stat
+          label="Active time"
+          testid="report-active-time"
+          note={report.timed && timeRecorded && !noTimeSpent ? `of ${report.minutes} min` : undefined}
+        >
+          {timeRecorded && !noTimeSpent ? formatDuration(activeMs) : <Quiet>{noTimeSpent ? "None" : "Not recorded"}</Quiet>}
         </Stat>
       </dl>
+
+      {lost.length > 0 && (
+        <section aria-labelledby="lost-heading" data-testid="lost-points" className="-mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+          <h2 id="lost-heading" className="text-neutral-400">
+            Where you lost points
+          </h2>
+          <ul className="flex flex-wrap items-baseline gap-x-1 gap-y-1">
+            {lost.map(({ question, lost: points }, i) => (
+              <li key={question.id} className="whitespace-nowrap">
+                {i > 0 && (
+                  <span aria-hidden className="mx-1 text-neutral-600">
+                    ·
+                  </span>
+                )}
+                <a
+                  href={`#${rowId(testids.row, question.number)}`}
+                  data-testid={`lost-q${question.number}`}
+                  title={`Q${question.number}: ${question.title}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    goTo(question);
+                  }}
+                  className="font-mono tabular-nums text-neutral-200 underline decoration-neutral-600 underline-offset-4 hover:decoration-neutral-300"
+                >
+                  Q{question.number} −{points}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="pace-heading" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -134,7 +211,7 @@ export function ScoreReport({ report, userId, kicker, testids, notice, lastCode,
         </h2>
         <Filters filter={filter} onChange={setFilter} topics={topics} timeRecorded={timeRecorded} seenKnown={seenKnown} />
         <p data-testid="filter-count" className="text-xs text-neutral-500" aria-live="polite">
-          {shown.length === questions.length ? `All ${questions.length} questions` : `${shown.length} of ${questions.length} questions`}
+          {shown.length} of {questions.length} questions
         </p>
         <div className="overflow-hidden rounded border border-[#3c3c3c] bg-[#1f1f1f]">
           {shown.length === 0 && <p className="px-5 py-4 text-sm text-neutral-400">No questions match these filters.</p>}
@@ -143,6 +220,7 @@ export function ScoreReport({ report, userId, kicker, testids, notice, lastCode,
               key={q.id}
               q={q}
               testid={`${testids.row}${q.number}`}
+              id={rowId(testids.row, q.number)}
               open={open[q.id] ?? false}
               onToggle={() => setOpen({ ...open, [q.id]: !(open[q.id] ?? false) })}
               code={lastCode ? (lastCode[q.id] ?? null) : undefined}
@@ -216,15 +294,30 @@ export function ScoreReport({ report, userId, kicker, testids, notice, lastCode,
   );
 }
 
-function Stat({ label, testid, children }: { label: string; testid: string; children: React.ReactNode }) {
+/** A row's element id, for "Where you lost points" to scroll to. */
+const rowId = (prefix: string, n: number) => `${prefix}${n}`;
+
+function Stat({ label, testid, note, children }: { label: string; testid: string; note?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1 rounded border border-[#3c3c3c] bg-[#252526] px-4 py-3">
       <dt className="text-xs text-neutral-400">{label}</dt>
-      <dd data-testid={testid} className="text-xl font-semibold tabular-nums text-neutral-100">
-        {children}
+      <dd data-testid={testid} className="flex flex-col">
+        <span data-testid="stat-value" className="text-xl font-semibold tabular-nums text-neutral-100">
+          {children}
+        </span>
+        {note && (
+          <span data-testid="stat-note" className="text-xs tabular-nums text-neutral-400">
+            {note}
+          </span>
+        )}
       </dd>
     </div>
   );
+}
+
+/** A tile with nothing to measure yet: the words, not a big figure. */
+function Quiet({ children }: { children: React.ReactNode }) {
+  return <span className="text-base font-normal text-neutral-400">{children}</span>;
 }
 
 const CHIP = "rounded border px-2 py-0.5 text-xs";
@@ -261,7 +354,8 @@ function Filters(props: {
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div role="group" aria-label="Show" className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs text-neutral-500">Show</span>
         <button type="button" data-testid="filter-missed" aria-pressed={filter.missed} className={chip(filter.missed)} onClick={() => onChange({ ...filter, missed: !filter.missed })}>
           Missed
@@ -277,34 +371,42 @@ function Filters(props: {
         >
           Over budget
         </button>
-        <span className="mx-1 h-4 w-px bg-[#3c3c3c]" aria-hidden />
-        {(["all", "new", "repeat"] as const).map((seen) => (
-          <button
-            key={seen}
-            type="button"
-            data-testid={`filter-seen-${seen}`}
-            aria-pressed={filter.seen === seen}
-            disabled={seen !== "all" && !seenKnown}
-            className={`${chip(filter.seen === seen)} disabled:cursor-not-allowed disabled:opacity-40`}
-            onClick={() => onChange({ ...filter, seen })}
-          >
-            {seen === "all" ? "New and repeat" : seen === "new" ? "New" : "Repeat"}
-          </button>
-        ))}
+        </div>
+        {/* One of three: a segmented control, apart from the two toggles. */}
+        <div role="group" aria-label="New or repeat" className="flex overflow-hidden rounded border border-[#4a4a4a] text-xs">
+          {(["all", "new", "repeat"] as const).map((seen) => (
+            <button
+              key={seen}
+              type="button"
+              data-testid={`filter-seen-${seen}`}
+              aria-pressed={filter.seen === seen}
+              disabled={seen !== "all" && !seenKnown}
+              className={`border-l border-[#4a4a4a] px-2.5 py-0.5 first:border-l-0 disabled:cursor-not-allowed disabled:opacity-40 ${
+                filter.seen === seen ? "bg-emerald-600/25 text-neutral-100" : "text-neutral-300 hover:bg-[#2d2d2d]"
+              }`}
+              onClick={() => onChange({ ...filter, seen })}
+            >
+              {seen === "all" ? "All" : seen === "new" ? "New" : "Repeat"}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
 }
 
-function QuestionRow({ q, testid, open, onToggle, code }: { q: ReportQuestion; testid: string; open: boolean; onToggle: () => void; code?: CodeView | null }) {
+function QuestionRow(props: { q: ReportQuestion; testid: string; id: string; open: boolean; onToggle: () => void; code?: CodeView | null }) {
+  const { q, testid, id, open, onToggle, code } = props;
   const pace = paceOf(q.activeMs, q.maxPoints);
-  const failed = q.result ? q.result.cases.filter((c) => !c.passed).map((c) => c.name) : [];
+  const failed = q.result ? q.result.cases.filter((c) => !c.passed).length : 0;
+  const sample = sampleFailureLabel(q);
   return (
     <section
+      id={id}
       data-testid={testid}
       data-pace={pace}
       data-repeat={q.repeat === null ? undefined : q.repeat}
-      className="border-b border-[#3c3c3c] last:border-b-0"
+      className="scroll-mt-4 border-b border-[#3c3c3c] last:border-b-0"
     >
       <h3>
         <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full flex-col gap-1.5 px-5 py-3 text-left hover:bg-white/5">
@@ -323,9 +425,15 @@ function QuestionRow({ q, testid, open, onToggle, code }: { q: ReportQuestion; t
               {q.result ? `${q.result.score} / ${q.result.maxScore}` : "—"}
             </span>
           </span>
+          {/* Each item is one unbreakable unit, so a narrow screen wraps between items, never inside one. */}
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-5 text-xs font-normal text-neutral-400">
+            {q.repeat === false && (
+              <span data-testid="question-new" data-meta className="whitespace-nowrap rounded bg-emerald-600/20 px-1.5 py-px text-[11px] font-medium text-emerald-300">
+                New
+              </span>
+            )}
             {q.topics.length > 0 && (
-              <span className="flex flex-wrap gap-1">
+              <span data-meta className="flex gap-1 whitespace-nowrap">
                 {q.topics.map((topic) => (
                   <span key={topic} data-testid="question-topic" className="rounded border border-[#3c3c3c] bg-[#252526] px-1.5 py-px text-[11px] text-neutral-300">
                     {topic}
@@ -333,7 +441,7 @@ function QuestionRow({ q, testid, open, onToggle, code }: { q: ReportQuestion; t
                 ))}
               </span>
             )}
-            <span data-testid="question-time" className="font-mono tabular-nums">
+            <span data-testid="question-time" data-meta className="whitespace-nowrap font-mono tabular-nums">
               {q.activeMs === null ? (
                 <span className="font-sans">time not recorded</span>
               ) : q.activeMs === 0 ? (
@@ -346,14 +454,19 @@ function QuestionRow({ q, testid, open, onToggle, code }: { q: ReportQuestion; t
                 </>
               )}
             </span>
-            {q.repeat !== null && <span data-testid="question-seen">{q.repeat ? "Repeat" : "New"}</span>}
-            {failed.length > 0 && (
-              <span data-testid="question-failed" className="min-w-0 truncate">
-                <span aria-hidden className="text-rose-500">
-                  ✗{" "}
+            {failed > 0 && (
+              <span data-testid="question-failed" data-meta className="flex min-w-0 max-w-full items-baseline">
+                <span className="whitespace-nowrap">
+                  <span aria-hidden className="text-rose-500">
+                    ✗{" "}
+                  </span>
+                  {failed} of {q.result!.cases.length} cases failed
                 </span>
-                {failed.length} failed: {failed.slice(0, 3).join(", ")}
-                {failed.length > 3 && `, +${failed.length - 3} more`}
+                {sample && (
+                  <span data-testid="question-sample" className="min-w-0 truncate" title={sample}>
+                    &nbsp;· sample: {sample}
+                  </span>
+                )}
               </span>
             )}
           </span>

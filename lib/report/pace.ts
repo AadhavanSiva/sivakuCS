@@ -26,6 +26,14 @@ export function paceOf(activeMs: number | null, points: number): Pace {
   return ratio <= 2 ? "over" : "far-over";
 }
 
+/**
+ * A multiple of the budget, to one decimal, rounded up: over budget never
+ * reads "1.0×" (5m 00s against 4m 48s is 1.1×).
+ */
+export function formatRatio(ratio: number): string {
+  return `${(Math.ceil(ratio * 10 - 1e-9) / 10).toFixed(1)}×`;
+}
+
 /** Points earned as a whole percentage of the points available; null when nothing was available. */
 export function accuracyPercent(score: number, maxScore: number): number | null {
   return maxScore > 0 ? Math.round((score / maxScore) * 100) : null;

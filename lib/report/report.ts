@@ -31,6 +31,8 @@ export type ReportData = {
   attemptId: string;
   examId: string;
   examTitle: string;
+  /** The exam's time limit, for "of 60 min". */
+  minutes: number;
   startedAt: number;
   /** null while the attempt is in progress. */
   submittedAt: number | null;
@@ -69,6 +71,7 @@ export function reportFromAccount(exam: Exam | undefined, detail: AttemptDetail)
     attemptId: attempt.id,
     examId: attempt.examId,
     examTitle: exam?.meta.title ?? attempt.examId,
+    minutes: exam?.meta.minutes ?? 60,
     startedAt: attempt.startedAt,
     submittedAt: attempt.submittedAt,
     timed: attempt.timed,
@@ -105,6 +108,7 @@ export function reportFromBrowser(exam: Exam, attempt: AttemptState): ReportData
     attemptId: attempt.id,
     examId: exam.id,
     examTitle: exam.meta.title,
+    minutes: exam.meta.minutes,
     startedAt: attempt.timer.startedAt,
     submittedAt: submission.at,
     timed: attempt.timer.timed,
@@ -178,4 +182,44 @@ export function filterQuestions(questions: ReportQuestion[], filter: ReportFilte
 /** The topics of the report's questions, in the order they first appear. */
 export function reportTopics(questions: ReportQuestion[]): string[] {
   return [...new Set(questions.flatMap((q) => q.topics))];
+}
+
+// ---- Summaries ------------------------------------------------------------
+
+/** Questions that earned every point. */
+export function fullMarksCount(questions: ReportQuestion[]): number {
+  return questions.filter((q) => q.result !== null && q.maxPoints > 0 && q.result.score === q.maxPoints).length;
+}
+
+export function overBudgetCount(questions: ReportQuestion[]): number {
+  return questions.filter(isOverBudget).length;
+}
+
+/**
+ * The questions that lost the most points, most first (ties in exam order),
+ * leaving out full marks. A question with no result loses all its points
+ * only in a submitted attempt; in one still going it has lost nothing yet.
+ */
+export function pointsLost(questions: ReportQuestion[], submitted: boolean, top = 3): { question: ReportQuestion; lost: number }[] {
+  return questions
+    .map((question) => ({ question, lost: question.result ? question.maxPoints - question.result.score : submitted ? question.maxPoints : 0 }))
+    .filter((x) => x.lost > 0)
+    .sort((a, b) => b.lost - a.lost || a.question.number - b.question.number)
+    .slice(0, top);
+}
+
+const SAMPLE_PREFIX = /^Sample (run )?from the handout:?\s*/i;
+
+/**
+ * What a failed sample case was about, for the question row: the line it
+ * checks ("the Largest line"), or for a sample with no line in its name,
+ * the reason this browser has ("expected: <345> but was: <0>"). null when
+ * no sample failed.
+ */
+export function sampleFailureLabel(q: ReportQuestion): string | null {
+  const failed = q.result?.cases.find((c) => c.sample && !c.passed);
+  if (!failed) return null;
+  const line = failed.name.replace(SAMPLE_PREFIX, "").trim();
+  if (line && line !== failed.name) return line;
+  return failed.reason?.split("\n")[0].trim() || "the handout's sample";
 }

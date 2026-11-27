@@ -11,11 +11,23 @@ import {
   formatBudget,
   formatChange,
   formatDuration,
+  formatRatio,
   paceOf,
   paceRatio,
   totalActiveMs,
 } from "../lib/report/pace";
-import { NO_FILTER, type ReportQuestion, filterQuestions, isMissed, isOverBudget, reportTopics } from "../lib/report/report";
+import {
+  NO_FILTER,
+  type ReportQuestion,
+  filterQuestions,
+  fullMarksCount,
+  isMissed,
+  isOverBudget,
+  overBudgetCount,
+  pointsLost,
+  reportTopics,
+  sampleFailureLabel,
+} from "../lib/report/report";
 
 const MIN = 60_000;
 
@@ -45,6 +57,11 @@ test("pace: within up to the budget, over up to twice it, far over beyond", () =
   expect(paceOf(12 * MIN + 1, points)).toBe("far-over");
   expect(paceRatio(9 * MIN, points)).toBeCloseTo(1.5);
   expect(paceRatio(null, points)).toBeNull();
+  // Shown rounded up, so a time over budget never reads as 1.0×.
+  expect(formatRatio(paceRatio(5 * MIN, 8)!)).toBe("1.1×");
+  expect(formatRatio(paceRatio(20 * MIN, 12)!)).toBe("2.8×");
+  expect(formatRatio(1.5)).toBe("1.5×");
+  expect(formatRatio(2)).toBe("2.0×");
 });
 
 test("accuracy is the share of points earned, as a whole percentage", () => {
@@ -117,4 +134,53 @@ test("at Submit, every question gets figures, and a first full pass is the activ
   expect(passed.q2.firstFullPassMs).toBeUndefined();
   // An earlier pass stands.
   expect(passed.q3.firstFullPassMs).toBe(30_000);
+});
+
+test("the tiles' counts: full marks and over budget", () => {
+  const qs = [
+    question(1, { result: scored(10), activeMs: 3 * MIN }),
+    question(2, { result: scored(4), activeMs: 9 * MIN }),
+    question(3, { result: null, activeMs: 13 * MIN }),
+    question(4, { maxPoints: 8, result: scored(8, 8), activeMs: null }),
+  ];
+  expect(fullMarksCount(qs)).toBe(2);
+  expect(overBudgetCount(qs)).toBe(2);
+  expect(overBudgetCount([qs[0], qs[3]])).toBe(0);
+});
+
+test("where points were lost: the three biggest losses, full marks left out, ties in exam order", () => {
+  const qs = [
+    question(1, { result: scored(10) }),
+    question(2, { result: scored(3) }), // −7
+    question(3, { maxPoints: 12, result: scored(1, 12) }), // −11
+    question(4, { result: scored(3) }), // −7
+    question(5, { maxPoints: 16, result: scored(4, 16) }), // −12
+    question(6, { result: scored(9) }), // −1
+  ];
+  const lost = (submitted = true) => pointsLost(qs, submitted).map(({ question: q, lost: l }) => `Q${q.number} −${l}`);
+  expect(lost()).toEqual(["Q5 −12", "Q3 −11", "Q2 −7"]);
+  expect(pointsLost([qs[0]], true)).toEqual([]);
+  // A question never graded loses everything once submitted, nothing while the attempt is going.
+  const ungraded = question(7, { maxPoints: 18, result: null });
+  expect(pointsLost([ungraded], true).map((x) => x.lost)).toEqual([18]);
+  expect(pointsLost([ungraded], false)).toEqual([]);
+});
+
+test("a failed sample is labelled by the line it checks, or by its reason", () => {
+  const withCases = (cases: { name: string; passed: boolean; sample: boolean; reason?: string }[]) =>
+    question(1, { result: { ...scored(0), cases: cases.map((c) => ({ points: 1, ...c })) } as GradeResult });
+  expect(sampleFailureLabel(withCases([{ name: "Case 1", passed: false, sample: false }]))).toBeNull();
+  expect(
+    sampleFailureLabel(
+      withCases([
+        { name: "Sample run from the handout: the Largest line", passed: false, sample: true },
+        { name: "Sample run from the handout: the Row total lines, in order", passed: false, sample: true },
+      ]),
+    ),
+  ).toBe("the Largest line");
+  expect(sampleFailureLabel(withCases([{ name: "Sample from the handout", passed: false, sample: true, reason: "expected: <345> but was: <0>\nmore" }]))).toBe(
+    "expected: <345> but was: <0>",
+  );
+  expect(sampleFailureLabel(withCases([{ name: "Sample from the handout", passed: false, sample: true }]))).toBe("the handout's sample");
+  expect(sampleFailureLabel(withCases([{ name: "Sample run from the handout: the Count line", passed: true, sample: true }]))).toBeNull();
 });
