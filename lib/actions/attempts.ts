@@ -6,17 +6,20 @@
 // rest. They return a result rather than throwing, so the page can say
 // what went wrong (production hides thrown errors' messages).
 import { currentUserId } from "@/auth";
+import { getExam } from "@/lib/content";
 import {
   AttemptClosed,
   type AttemptInput,
   type CheckpointInput,
   InvalidInput,
   type SubmissionInput,
+  getAttemptDetail,
   recordSubmission,
   saveCheckpoint,
   startAttempt,
 } from "@/lib/db/attempts";
 import { getDb } from "@/lib/db/pool";
+import { type ReportData, reportFromAccount } from "@/lib/report/report";
 
 export type SaveResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -48,4 +51,12 @@ export async function saveCheckpointAction(input: CheckpointInput): Promise<Save
 /** Submit: every question's result and code, and the score. */
 export async function recordSubmissionAction(input: SubmissionInput): Promise<SaveResult<{ score: number; maxScore: number }>> {
   return asUser((userId) => recordSubmission(getDb(), userId, input));
+}
+
+/** The score report for one of the user's own attempts, from the account; null if there is no such attempt of theirs. */
+export async function attemptReportAction(attemptId: string): Promise<SaveResult<{ report: ReportData | null }>> {
+  return asUser(async (userId) => {
+    const detail = await getAttemptDetail(getDb(), userId, attemptId);
+    return { report: detail && reportFromAccount(getExam(detail.attempt.examId), detail) };
+  });
 }

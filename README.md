@@ -461,7 +461,7 @@ nullable), so `npm run db:migrate` upgrades a database in place;
 `npm run test:accounts` checks that against the V1 schema in
 `scripts/fixtures/schema-v1.sql`.
 
-### Active time
+### Active time and the score report
 
 A question's **active time** (`lib/stats/active-time.ts`) counts only while
 its editor or console has focus, the tab is visible, and there was a key
@@ -470,6 +470,12 @@ Run and Test presses and the active time at the first full pass, in the
 attempt's browser state, and sends it with each Test and with Submit. The
 server keeps the attempt's times, added up, within its elapsed time (start
 to Submit, or to now), scaling them down in proportion if they are not.
+
+The **score report** (`components/report/ScoreReport.tsx`) is the results
+page after Submit and `/attempts/[id]`, read from the account. Each
+question's budget is points × 0.6 minutes (`lib/report/pace.ts`); "repeat"
+means the user submitted an earlier attempt containing that question (that
+variant).
 
 ### How it fits together
 
