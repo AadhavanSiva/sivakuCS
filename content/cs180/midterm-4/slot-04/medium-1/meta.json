@@ -1,0 +1,9 @@
+{
+  "title": "Remove at an index",
+  "points": 18,
+  "topics": ["Linked lists", "Exceptions"],
+  "difficulty": "medium",
+  "editable": ["TwoWayList.java"],
+  "readOnly": ["Main.java", "Node.java"],
+  "reference": "data"
+}

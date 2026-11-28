@@ -1,5 +1,6 @@
 // The question format (content/<course>/<exam>/<nn-slug>/) and grading results.
 import type { ApiMember } from "../autocomplete/reference-api";
+import type { Difficulty } from "../content/variant";
 import type { JavaFiles } from "../java/programs";
 
 export type TestKind = "stdio" | "files" | "harness" | "junit";
@@ -11,6 +12,12 @@ export type QuestionMeta = {
   points: number;
   /** 1 to 3 tags from lib/content/topics.ts: the score report's chips and filter. */
   topics?: string[];
+  /**
+   * The version's rung on the difficulty ladder (lib/content/variant.ts);
+   * required for easy-N, medium-N and hard-N folders, and matching the
+   * name. Left out (Midterms 1 to 3), a question counts as medium.
+   */
+  difficulty?: Difficulty;
   /** Files the student edits; their starting text is in starter/. */
   editable: string[];
   /** Files shown as locked tabs; their text is in given/. */

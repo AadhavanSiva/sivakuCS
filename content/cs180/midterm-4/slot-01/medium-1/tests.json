@@ -1,0 +1,17 @@
+{
+  "kind": "harness",
+  "timeLimitMs": 5000,
+  "cases": [
+    { "name": "Sample from the handout", "points": 0, "sample": true, "call": "sampleFromTheHandout" },
+    { "name": "Case 1", "points": 1, "call": "answerAtOnce" },
+    { "name": "Case 2", "points": 2, "call": "replyBeforeOutput" },
+    { "name": "Case 3", "points": 2, "call": "inputAfterOneSpace" },
+    { "name": "Case 4", "points": 2, "call": "missingTool" },
+    { "name": "Case 5", "points": 2, "call": "failingTool" },
+    { "name": "Case 6", "points": 2, "call": "exactlyMaxSteps" },
+    { "name": "Case 7", "points": 1, "call": "errorsUseSteps" },
+    { "name": "Case 8", "points": 2, "call": "wholeTranscriptEachTime" },
+    { "name": "Case 9", "points": 1, "call": "otherReplies" },
+    { "name": "Case 10", "points": 1, "call": "runTwice" }
+  ]
+}

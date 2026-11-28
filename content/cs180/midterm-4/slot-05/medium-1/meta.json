@@ -1,0 +1,9 @@
+{
+  "title": "Evaluate postfix",
+  "points": 18,
+  "topics": ["Stacks", "Strings", "Exceptions"],
+  "difficulty": "medium",
+  "editable": ["Postfix.java"],
+  "readOnly": ["Main.java", "Stack.java", "LinkedStack.java"],
+  "reference": "data"
+}

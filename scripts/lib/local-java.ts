@@ -73,11 +73,15 @@ export class LocalJava implements JavaBackend {
       ["-Dline.separator=\n", `-Duser.dir=${this.work}`, "-cp", JAR, "sivaku.sandbox.Cli"],
       { cwd: this.work },
     );
-    createInterface({ input: child.stdout }).on("line", (line) => this.replies.shift()?.(line));
+    // Each process answers only its own calls: once a timed-out process is
+    // killed, a line it had already written can't answer the next call.
+    const replies: ((line: string) => void)[] = [];
+    this.replies = replies;
+    createInterface({ input: child.stdout }).on("line", (line) => replies.shift()?.(line));
     child.stderr.on("data", () => undefined);
     child.on("exit", () => {
       if (this.process === child) this.process = null;
-      for (const reply of this.replies.splice(0)) reply("ERR " + encode("The Java process exited"));
+      for (const reply of replies.splice(0)) reply("ERR " + encode("The Java process exited"));
     });
     this.process = child;
     return child;

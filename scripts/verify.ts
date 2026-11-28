@@ -23,6 +23,7 @@ import {
   type ExamMeta,
 } from "../lib/content/load";
 import { isTopic } from "../lib/content/topics";
+import { DIFFICULTIES, LADDER, difficultyOfName, slotOf } from "../lib/content/variant";
 import { gradeQuestion } from "../lib/grading/grade";
 import type { GradeResult, Question } from "../lib/grading/types";
 import { LocalJava, localJavaMajor } from "./lib/local-java";
@@ -91,7 +92,7 @@ function checkExam(dir: string, meta: ExamMeta, questions: Question[], problems:
     }
   }
   if (!existsSync(join(dir, "reference.md"))) problems.push("reference.md is missing");
-  if (questionPoints.length === 0) problems.push("no questions (folders named like 01-some-name or slot-01/variant-a)");
+  if (questionPoints.length === 0) problems.push("no questions (folders named like 01-some-name, slot-01/variant-a or slot-01/medium-1)");
   const total = questionPoints.reduce((a, b) => a + b, 0);
   if (!meta.draft && total !== 100) problems.push(`questions are worth ${total} points in all; an exam must total 100`);
 }
@@ -112,6 +113,19 @@ function checkQuestion(dir: string, question: Question, problems: Problems) {
     if (!isTopic(topic)) problems.push(`meta.json: "${topic}" is not a topic in lib/content/topics.ts`);
   }
   if (new Set(meta.topics ?? []).size !== (meta.topics ?? []).length) problems.push("meta.json: a topic is listed twice");
+  // The difficulty ladder: an easy-N, medium-N or hard-N folder says so in meta.json, and N fits the ladder (1 easy, 4 medium, 2 hard).
+  const folder = dir.split(/[\\/]/).pop()!;
+  const rung = difficultyOfName(folder);
+  if (meta.difficulty !== undefined && !DIFFICULTIES.includes(meta.difficulty)) {
+    problems.push(`meta.json: difficulty is "${meta.difficulty}"; it must be "easy", "medium" or "hard"`);
+  }
+  if (rung) {
+    if (meta.difficulty !== rung) problems.push(`meta.json: a ${folder} folder needs "difficulty": "${rung}"`);
+    const n = Number(folder.split("-")[1]);
+    if (n > LADDER[rung]) problems.push(`${folder}: a slot has at most ${LADDER[rung]} ${rung} version${LADDER[rung] === 1 ? "" : "s"}`);
+  } else if (meta.difficulty !== undefined && meta.difficulty !== "medium") {
+    problems.push(`meta.json: "difficulty": "${meta.difficulty}" needs a ${meta.difficulty}-N folder`);
+  }
   if (!Array.isArray(meta.editable) || meta.editable.length === 0) problems.push("meta.json: editable lists no files");
   if (!Array.isArray(meta.readOnly)) problems.push("meta.json: readOnly must be a list (it may be empty)");
 
@@ -238,13 +252,13 @@ async function main() {
         const problems: Problems = [];
         checkQuestion(dir, question, problems);
 
-        // Variants of a slot are worth the same, so the exam's total does not depend on which is served.
-        const slot = /^(.*\/slot-\d{2})\/variant-/.exec(question.id)?.[1];
+        // Versions of a slot are worth the same, so the exam's total does not depend on which is served.
+        const slot = slotOf(question.id) !== question.id ? slotOf(question.id) : null;
         if (slot) {
           const points = slotPoints.get(slot);
           if (points === undefined) slotPoints.set(slot, question.meta.points);
           else if (points !== question.meta.points) {
-            problems.push(`meta.json: worth ${question.meta.points}, but the slot's first variant is worth ${points}`);
+            problems.push(`meta.json: worth ${question.meta.points}, but the slot's first version is worth ${points}`);
           }
         }
 
@@ -257,10 +271,11 @@ async function main() {
             if (graded.passed !== graded.total) problems.push(`${name} fails:\n${indent(describe(graded))}`);
           }
           if (question.tests.kind === "junit") {
-            // The starter is one test that passes on the correct class and catches nothing.
+            // The starter catches no buggy implementation: it scores at most the pass-on-correct points
+            // (a starter of agent-written tests may fail on the correct class too, and score 0).
             const starter = await gradeQuestion(java, question, question.starter);
-            const passPoints = question.tests.cases.filter((c) => c.expect === "pass").reduce((sum, c) => sum + c.points, 0);
-            if (starter.score !== passPoints) problems.push(`starter/ scores ${starter.score}; it must score exactly ${passPoints}`);
+            const caught = starter.cases.filter((c, i) => question.tests.cases[i].expect === "catch" && c.passed);
+            if (caught.length > 0) problems.push(`starter/ already catches: ${caught.map((c) => c.name).join(", ")}`);
           }
 
           const variants = loadBrokenVariants(dir);

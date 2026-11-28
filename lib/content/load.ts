@@ -6,12 +6,14 @@
 //   content/<course>/<exam>/exam.json        title, minutes, instructions
 //   content/<course>/<exam>/reference.md     reference sheet for the whole exam
 //   content/<course>/<exam>/<nn-slug>/       one question; see lib/grading/types.ts
-//   content/<course>/<exam>/slot-NN/variant-a/  or one question of a bank (questionDirs)
+//   content/<course>/<exam>/slot-NN/<version>/  or one version of a bank question (questionDirs):
+//                                            variant-a, ... or easy-1, medium-1..4, hard-1..2 (variant.ts)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import type { JavaFiles } from "../java/programs";
 import type { Question, QuestionMeta, TestsFile } from "../grading/types";
 import type { Exam, ExamMeta } from "./types";
+import { VERSION_NAME, benchmarkVersion, sortVersions } from "./variant";
 
 export type { Exam, ExamMeta };
 
@@ -45,25 +47,26 @@ const subdirs = (dir: string, pattern: RegExp) =>
     .filter((name) => pattern.test(name) && statSync(join(dir, name)).isDirectory())
     .sort();
 
-/** The variants of a slot folder, in order: "variant-a", "variant-b", ... */
+/** The versions of a slot folder, in serving order (variant.ts sortVersions): variant-a, ... or easy-1, medium-1, ... */
 export function variantDirs(slotDir: string): string[] {
-  return subdirs(slotDir, /^variant-[a-z0-9-]+$/).map((name) => join(slotDir, name));
+  return sortVersions(subdirs(slotDir, VERSION_NAME)).map((name) => join(slotDir, name));
 }
 
 /**
  * Question folders in an exam, in order. A folder named like "01-something"
  * is one question. A folder named like "slot-01" is one question of the exam
- * with interchangeable variants in "variant-a", "variant-b", ... (a question
- * bank); the exam serves its first variant. With `allVariants`, every variant
- * of every slot, for npm run verify.
+ * with interchangeable versions (a question bank): variant-a, variant-b, ...
+ * or the difficulty ladder easy-1, medium-1..4, hard-1..2. The exam serves
+ * the benchmark version: medium-1 on the ladder, else the first. With
+ * `allVariants`, every version of every slot, for npm run verify.
  */
 export function questionDirs(examDir: string, { allVariants = false } = {}): string[] {
   return subdirs(examDir, /^(\d{2}-[a-z0-9-]+|slot-\d{2})$/).flatMap((name) => {
     const dir = join(examDir, name);
     if (!name.startsWith("slot-")) return [dir];
-    const variants = variantDirs(dir);
-    if (variants.length === 0) throw new Error(`${dir}: a slot needs at least one folder named like variant-a`);
-    return allVariants ? variants : [variants[0]];
+    const versions = subdirs(dir, VERSION_NAME);
+    if (versions.length === 0) throw new Error(`${dir}: a slot needs at least one version folder (variant-a, or medium-1 and so on)`);
+    return allVariants ? variantDirs(dir) : [join(dir, benchmarkVersion(versions)!)];
   });
 }
 

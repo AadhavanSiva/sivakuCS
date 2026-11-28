@@ -10,6 +10,7 @@ export const TOPICS = [
   "Strings",
   "Arrays",
   "2D arrays",
+  "ArrayList",
   "File I/O",
   "Classes",
   "toString & equals",
@@ -23,6 +24,12 @@ export const TOPICS = [
   "synchronized",
   "JUnit",
   "Sockets",
+  "Agent loops",
+  "Agent verification",
+  "Dynamic arrays",
+  "Linked lists",
+  "Stacks",
+  "Queues",
 ] as const;
 
 export type Topic = (typeof TOPICS)[number];

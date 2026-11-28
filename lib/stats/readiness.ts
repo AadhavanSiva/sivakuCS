@@ -10,6 +10,8 @@
 // stayed open at least 2 minutes (started_at to its last activity or
 // submission). Otherwise it doesn't make later results repeats. See servedIn.
 
+import { slotOf } from "../content/variant";
+
 const DAY_MS = 24 * 60 * 60_000;
 
 /** 3.1: results older than this are ignored. */
@@ -101,8 +103,8 @@ export function readiness(slots: SlotSpec[], results: SlotResult[]): Readiness {
 
 // ---- From stored attempts to results (3.1, 3.7) ----------------------------
 
-/** "cs180/midterm-1/slot-09/variant-a" → "cs180/midterm-1/slot-09": a variant's slot. Outside a bank, the question itself. */
-export const slotOf = (questionId: string) => questionId.replace(/\/variant-[a-z]$/, "");
+/** "cs180/midterm-1/slot-09/variant-a" → "cs180/midterm-1/slot-09": a version's slot (lib/content/variant.ts). */
+export { slotOf };
 
 export type AttemptRecord = {
   id: string;
