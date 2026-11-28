@@ -437,7 +437,7 @@ returns them to where they were going after sign-in.
 
 ### What is stored
 
-Four small tables in Neon Postgres (`db/schema.sql`), described to students
+Five small tables in Neon Postgres (`db/schema.sql`), described to students
 on `/privacy` (keep the two in step):
 
 | Table | Holds |
@@ -446,12 +446,13 @@ on `/privacy` (keep the two in step):
 | `attempts` | User, exam, started, submitted, timed, submitted automatically, score |
 | `question_results` | Per attempt and question: points and each case's pass or fail, from the latest Test or Submit, overwritten each time; from V2 also the variant served, new or repeat, active time, Run and Test presses, and the active time at the first full pass (all null on older rows) |
 | `submissions` | Per user and question: only the last code sent with Test or Submit, overwritten each time |
+| `goals` | Per user and exam: a target score (50 to 100), when it was set, and when the readiness meter first showed it reached. Changing the target clears that |
 
 The code being written stays in the browser until Test or Submit. There is
 no checkpoint history, no compiler output, no program output, and no
 keystrokes: time is kept as one total per question. Signing out clears the
 browser's copy of every attempt; deleting the account (on `/privacy`)
-deletes all four tables' rows for that user.
+deletes all five tables' rows for that user.
 
 The site owner can see every user's name, email, scores and code (V2 plan,
 Option B); `/privacy` says so in the words of `lib/privacy.ts` (the plan
@@ -476,6 +477,21 @@ page after Submit and `/attempts/[id]`, read from the account. Each
 question's budget is points × 0.6 minutes (`lib/report/pace.ts`); "repeat"
 means the user submitted an earlier attempt containing that question (that
 variant).
+
+### Readiness meter and goals
+
+`/progress` shows, per exam, the student's expected score on the exam
+today, worked out each time from their submitted attempts in the last 30
+days (`lib/stats/readiness.ts`, exactly as section 3 of the design handoff
+specifies, with its worked examples as unit tests in
+`e2e/readiness.spec.ts`): each result weighted 1 for a first try or 0.5 for
+a repeat, × 0.8 untimed, halving every 14 days; a question with no results
+counts as 50%. "Repeat" means the variant was served in any earlier attempt,
+submitted or not; with one variant per slot, that is any earlier attempt at
+the exam. Below a mean slot weight of 1.5 the meter is an "early estimate",
+and a goal does not count as reached. A goal reached for the first time is
+noted in `goals.reached_at`, so its celebration plays once. The score
+report after Submit shows the meter before and after the attempt.
 
 ### How it fits together
 

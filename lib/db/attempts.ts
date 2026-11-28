@@ -266,15 +266,21 @@ async function openAttempt(tx: Queryable, userId: string, attempt: Attempt) {
 }
 
 /**
- * "Repeat" when the user submitted an earlier attempt with this question
- * (this variant of the slot) in it; otherwise new to them. Shared by
- * writing (stored with the result) and reading (results saved before V2).
+ * "Repeat" when the user was served this question (this variant of the
+ * slot) in any earlier attempt, submitted or not; otherwise new to them
+ * (design handoff 3.7: per variant, per student, forever). Served means: an
+ * earlier attempt at the same exam, which with one variant per slot
+ * (variant a) serves exactly these questions, or one with a result for
+ * this question. When fresh exams serve other variants, the attempt's
+ * served variants must be recorded and checked here instead.
+ * Shared by writing (stored with the result) and reading.
  */
 const REPEAT_SQL = (user: string, attempt: string, question: string) => `exists (
-  select 1 from question_results earlier_r join attempts earlier on earlier.id = earlier_r.attempt_id
-  where earlier.user_id = ${user} and earlier.id <> ${attempt} and earlier.submitted_at is not null
+  select 1 from attempts earlier
+  where earlier.user_id = ${user} and earlier.id <> ${attempt}
     and earlier.started_at < (select started_at from attempts where id = ${attempt})
-    and earlier_r.question_id = ${question})`;
+    and (earlier.exam_id = (select exam_id from attempts where id = ${attempt})
+      or exists (select 1 from question_results earlier_r where earlier_r.attempt_id = earlier.id and earlier_r.question_id = ${question})))`;
 
 async function saveQuestion(tx: Queryable, userId: string, attempt: Attempt, q: ScoredQuestion) {
   const s = q.stats;
@@ -461,7 +467,8 @@ export async function getAttemptDetail(db: Queryable, userId: string, attemptId:
     first_pass_ms: number | null;
   }>(
     `select r.question_id, r.points, r.max_points, r.compiled, r.cases, r.variant,
-       coalesce(r.repeat, ${REPEAT_SQL("$2", "$1", "r.question_id")}) as repeat,
+       -- Worked out afresh, not read from r.repeat: rows saved before this rule counted only submitted attempts.
+       ${REPEAT_SQL("$2", "$1", "r.question_id")} as repeat,
        r.active_ms, r.runs, r.tests, r.first_pass_ms
      from question_results r join attempts a on a.id = r.attempt_id
      where a.id = $1 and a.user_id = $2`,

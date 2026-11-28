@@ -6,7 +6,7 @@ import { SignOutButton } from "./SignOutButton";
 /** A toolbar link, styled like the exam workspace's top bar. */
 const NAV_LINK = "rounded px-2 py-1 text-foreground/80 hover:bg-foreground/10 hover:text-foreground";
 
-/** The bar above the exam list, My attempts and the privacy page. */
+/** The bar above the exam list, My attempts, Progress and the privacy page. */
 export function SiteHeader() {
   return (
     <header className="shrink-0 border-b border-line bg-surface">
@@ -39,6 +39,9 @@ async function UserNav() {
       </Link>
       <Link href="/attempts" data-testid="nav-attempts" className={NAV_LINK}>
         My attempts
+      </Link>
+      <Link href="/progress" data-testid="nav-progress" className={NAV_LINK}>
+        Progress
       </Link>
       <span
         data-testid="signed-in-as"

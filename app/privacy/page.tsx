@@ -49,6 +49,11 @@ export default function PrivacyPage() {
               <strong>Your code:</strong> for each question, only the last code you sent with Test or Submit. Each one
               replaces the previous; earlier versions are not kept.
             </li>
+            <li>
+              <strong>Your goals:</strong> for each exam you set a goal for, the target score, when you first set it, and
+              when the Progress page first showed it reached (so the celebration plays once). Changing a goal replaces it.
+              The readiness meter itself is worked out from your results each time and is not stored.
+            </li>
           </ul>
         </section>
 
@@ -87,8 +92,8 @@ export default function PrivacyPage() {
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold">Deleting your data</h2>
           <p>
-            Deleting your account removes your account (with your name and email), attempts, results, time summaries and
-            code straight away.
+            Deleting your account removes your account (with your name and email), attempts, results, time summaries,
+            goals and code straight away.
           </p>
           <Suspense fallback={null}>
             <DeleteIfSignedIn />

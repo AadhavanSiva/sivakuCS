@@ -20,6 +20,8 @@ export function Results({ exam, userId }: { exam: Exam; userId: string }) {
   const which = useMemo(() => ({ userId, examId: exam.id }), [userId, exam.id]);
   const [attempt, setAttempt] = useState<AttemptState | null>(null);
   const [account, setAccount] = useState<ReportData | null>(null);
+  /** The readiness meter for this exam before and after this attempt. */
+  const [readiness, setReadiness] = useState<{ before: number; after: number } | null>(null);
   /** The account could not be read: the browser's report stands in. */
   const [accountFailed, setAccountFailed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -27,8 +29,10 @@ export function Results({ exam, userId }: { exam: Exam; userId: string }) {
 
   const readAccount = useCallback(async (attemptId: string) => {
     const result = await attemptReportAction(attemptId).catch(() => null);
-    if (result?.ok && result.report) setAccount(result.report);
-    else setAccountFailed(true);
+    if (result?.ok && result.report) {
+      setAccount(result.report);
+      setReadiness(result.readiness);
+    } else setAccountFailed(true);
   }, []);
 
   useEffect(() => {
@@ -110,6 +114,7 @@ export function Results({ exam, userId }: { exam: Exam; userId: string }) {
           kicker="Results"
           testids={{ total: "results-total", when: "results-when", row: "result-q" }}
           notice={notice}
+          readiness={fromBrowser ? null : readiness}
           review={{ href: `/exams/${exam.id}#1` }}
         />
       </div>

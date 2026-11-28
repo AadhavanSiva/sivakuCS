@@ -275,16 +275,20 @@ test("time summaries are stored per question, kept plausible, and never lost to 
   assert.equal(sampleResult.stats, null);
 });
 
-test("new or repeat, and the comparison with the last submitted attempt", async () => {
+test("new or repeat (served in any earlier attempt), and the comparison with the last submitted attempt", async () => {
   const user = await upsertUser(db, "repeater");
   const t0 = Date.now() - 3 * 60 * 60_000;
   const [first, second, third] = [uuid(), uuid(), uuid()];
 
-  // An unsubmitted attempt makes nothing a repeat.
+  // Served is enough (handoff 3.7): an attempt never submitted, with only Q1 tested, makes every
+  // question of the exam a repeat later, since every attempt at the exam serves all its questions.
   await saveCheckpoint(db, user, { attempt: at(exam.id, first, t0), question: sent(q1, true) });
+  const firstDetail = (await getAttemptDetail(db, user, first))!;
+  assert.deepEqual(firstDetail.results.map((r) => r.repeat), [false]);
   await recordSubmission(db, user, { attempt: at(exam.id, second, t0 + 60 * 60_000), automatic: false, questions: allQuestions([q1.id]) });
   const secondDetail = (await getAttemptDetail(db, user, second))!;
-  assert.deepEqual(new Set(secondDetail.results.map((r) => r.repeat)), new Set([false]));
+  assert.deepEqual(new Set(secondDetail.results.map((r) => r.repeat)), new Set([true]));
+  // "Since last attempt" still compares only with submitted attempts.
   assert.equal(secondDetail.previous, null);
 
   await recordSubmission(db, user, {
@@ -401,4 +405,73 @@ test("a submission's active times never add up to more than the attempt's elapse
   const total = results.reduce((sum, r) => sum + r.stats!.activeMs, 0);
   assert.ok(total <= 10 * 60_000 + 5_000 && total >= 10 * 60_000 - 5_000, `total ${total}`);
   assert.equal(new Set(results.map((r) => r.stats!.activeMs)).size, 1, "in proportion");
+});
+
+test("goals: one per exam, 50 to 100, editable; reached is noted once, and a new target starts again", async () => {
+  const { setGoal, listGoals, markGoalReached } = await import("../lib/db/progress");
+  const user = await upsertUser(db, "goal-setter");
+  for (const [what, examId, target] of [
+    ["below 50", bank.id, 49],
+    ["above 100", bank.id, 101],
+    ["not whole", bank.id, 80.5],
+    ["not a number", bank.id, "80"],
+    ["an unknown exam", "cs180/nope", 80],
+  ] as const) {
+    await assert.rejects(setGoal(db, user, examId, target), InvalidInput, what);
+  }
+
+  await setGoal(db, user, bank.id, 80);
+  await setGoal(db, user, bank.id, 85);
+  let goals = await listGoals(db, user);
+  assert.deepEqual(goals.map((g) => [g.examId, g.target, g.reachedAt]), [[bank.id, 85, null]]);
+
+  // Noted once: only the first call says so. A stale target is refused.
+  assert.equal(await markGoalReached(db, user, bank.id, 80), false);
+  assert.equal(await markGoalReached(db, user, bank.id, 85), true);
+  assert.equal(await markGoalReached(db, user, bank.id, 85), false);
+  // Saving the same target keeps it reached; a new one is a new goal.
+  await setGoal(db, user, bank.id, 85);
+  assert.notEqual((await listGoals(db, user))[0].reachedAt, null);
+  await setGoal(db, user, bank.id, 90);
+  goals = await listGoals(db, user);
+  assert.equal(goals[0].reachedAt, null);
+  assert.equal(await markGoalReached(db, user, bank.id, 90), true);
+
+  // Nobody else's goals, and gone with the account.
+  const other = await upsertUser(db, "goal-other");
+  assert.deepEqual(await listGoals(db, other), []);
+  assert.equal(await markGoalReached(db, other, bank.id, 90), false);
+  await deleteUser(db, user);
+  assert.equal(await count(`select count(*) as n from goals where user_id = $1`, [user]), 0);
+});
+
+test("readiness from the account: submitted attempts only, and the change one attempt made", async () => {
+  const { loadHistory, examReadiness, readinessChange } = await import("../lib/db/progress");
+  const user = await upsertUser(db, "ready");
+  const t0 = Date.now() - 3 * 60 * 60_000;
+  const passing = (ids: string[]) => bank.questions.map((q) => sent(q, ids.includes(q.id)));
+  const pointsOf = (ids: string[]) => bank.questions.filter((q) => ids.includes(q.id)).reduce((s, q) => s + q.meta.points, 0);
+  const firstIds = bank.questions.slice(0, 5).map((q) => q.id);
+  const secondIds = bank.questions.slice(0, 8).map((q) => q.id);
+
+  // Never submitted: ignored, but it is the first attempt at the exam, so later ones are repeats.
+  const abandoned = uuid();
+  await saveCheckpoint(db, user, { attempt: { ...at(bank.id, abandoned, t0), timed: true }, question: sent(bank.questions[0], true) });
+  let r = examReadiness(bank, await loadHistory(db, user), Date.now());
+  assert.equal(r.expected, 50);
+  assert.equal(r.avgW, 0);
+
+  const first = uuid();
+  await recordSubmission(db, user, { attempt: { ...at(bank.id, first, t0 + 60_000), timed: true }, automatic: true, questions: passing(firstIds) });
+  r = examReadiness(bank, await loadHistory(db, user), Date.now());
+  assert.ok(Math.abs(r.expected - pointsOf(firstIds)) < 1e-9, "one attempt: its score");
+  assert.equal(r.avgW, 0.5, "a repeat: the abandoned attempt served the exam first");
+
+  const second = uuid();
+  await recordSubmission(db, user, { attempt: { ...at(bank.id, second, t0 + 120_000), timed: true }, automatic: false, questions: passing(secondIds) });
+  const change = await readinessChange(db, user, second);
+  assert.deepEqual(change, { before: pointsOf(firstIds), after: Math.round((pointsOf(firstIds) + pointsOf(secondIds)) / 2) });
+  assert.equal(await readinessChange(db, user, abandoned), null, "not submitted");
+  const other = await upsertUser(db, "ready-other");
+  assert.equal(await readinessChange(db, other, second), null, "not theirs");
 });

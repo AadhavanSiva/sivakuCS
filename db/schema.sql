@@ -73,3 +73,16 @@ create table if not exists submissions (
   submitted_at timestamptz not null default now(),
   primary key (user_id, exam_id, question_id)
 );
+
+-- V2: one goal per exam per user, editable: a target percentage (50 to
+-- 100). reached_at is set the first time the readiness meter shows the
+-- goal reached, so it is celebrated once; a new target is a new goal and
+-- clears it (lib/db/progress.ts).
+create table if not exists goals (
+  user_id uuid not null references users (id) on delete cascade,
+  exam_id text not null,
+  target integer not null check (target between 50 and 100),
+  created_at timestamptz not null default now(),
+  reached_at timestamptz,
+  primary key (user_id, exam_id)
+);

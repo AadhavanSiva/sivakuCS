@@ -7,7 +7,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { getExam } from "../lib/content";
 import type { Exam } from "../lib/content/types";
-import { JVM_START_TIMEOUT, signInAs } from "./helpers";
+import {
+  JVM_START_TIMEOUT,
+  type Seed,
+  attemptKey,
+  expectInside,
+  saveSeededAttempt,
+  seedAttempt,
+  signInAsNew,
+} from "./helpers";
 
 const EXAM_ID = "cs180/samples";
 const EXAM = `/exams/${EXAM_ID}`;
@@ -21,63 +29,11 @@ const MIN = 60_000;
 // Each test signs in as its own new student, so earlier attempts are only the ones it makes.
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 1366, height: 900 } });
 
-async function signInFresh(page: Page, name: string): Promise<string> {
-  await page.goto("/");
-  await signInAs(page, `${name}-${RUN}`);
-  const session = await page.evaluate(() => fetch("/api/auth/session").then((r) => r.json()));
-  return session.user.id;
-}
-
-const storageKey = (user: string) => `sivaku:attempt:v2:${user}:${EXAM_ID}`;
-
-type Seed = {
-  /** Question ids whose cases all pass; the rest all fail. */
-  passing?: string[];
-  /** Time figures per question id; leave out for an attempt from before V2. */
-  stats?: Record<string, { activeMs: number; runs: number; tests: number; firstFullPassMs?: number }>;
-  /** Question ids with no result at all (never graded). */
-  ungraded?: string[];
-  startedAgo?: number;
-  timed?: boolean;
-};
-
-/** A submitted attempt kept in this browser that has not reached the account yet. */
-async function seedSubmission(page: Page, user: string, seed: Seed = {}): Promise<string> {
-  const id = crypto.randomUUID();
-  const now = Date.now();
-  const graded = exam.questions.filter((q) => !seed.ungraded?.includes(q.id));
-  const results = Object.fromEntries(
-    graded.map((q) => {
-      const passed = Boolean(seed.passing?.includes(q.id));
-      const cases = q.tests.cases.map((c) => ({ name: c.name, points: c.points, passed, sample: Boolean(c.sample) }));
-      const score = passed ? q.meta.points : 0;
-      return [q.id, { compiled: true, cases, passed: passed ? cases.length : 0, total: cases.length, score, maxScore: q.meta.points }];
-    }),
-  );
-  const score = Object.values(results).reduce((sum, r) => sum + r.score, 0);
-  const files = Object.fromEntries(exam.questions.map((q) => [q.id, Object.fromEntries(q.meta.editable.map((n) => [n, "// old"]))]));
-  const attempt = {
-    id,
-    timer: seed.timed
-      ? { timed: true, startedAt: now - (seed.startedAgo ?? 50 * MIN), deadline: now - (seed.startedAgo ?? 50 * MIN) + 60 * MIN }
-      : { timed: false, startedAt: now - (seed.startedAgo ?? 50 * MIN) },
-    files,
-    checkpoints: {},
-    slide: 0,
-    ...(seed.stats ? { stats: seed.stats } : {}),
-    submission: { at: now - MIN, automatic: false, files, results, score, maxScore: 31, saved: false },
-  };
-  await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [storageKey(user), JSON.stringify(attempt)] as const);
-  return id;
-}
-
-/** Sends the seeded attempt to the account through the results page's "Try again", as a page does after a failed save. */
-async function saveSeeded(page: Page) {
-  await page.goto(`${EXAM}/results`);
-  await expect(page.getByTestId("results-unsaved")).toBeVisible();
-  await page.getByTestId("results-unsaved").getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByTestId("results-saved")).toBeVisible();
-}
+const signInFresh = (page: Page, name: string) => signInAsNew(page, `${name}-${RUN}`);
+const storageKey = (user: string) => attemptKey(user, EXAM_ID);
+const seedSubmission = (page: Page, user: string, seed: Seed = {}) => seedAttempt(page, user, exam, seed);
+const saveSeeded = (page: Page) => saveSeededAttempt(page, EXAM_ID);
+const expectNoOverflow = (page: Page, width: number) => expectInside(page.getByTestId("score-report"), width);
 
 /** A tile's figure, and the small line under it. */
 const tile = (page: Page, testid: string) => ({
@@ -91,14 +47,6 @@ async function expectWholeItems(page: Page) {
     items.filter((el) => el.getBoundingClientRect().height > 24).map((el) => el.textContent),
   );
   expect(split).toEqual([]);
-}
-
-/** Nothing inside the report reaches past the right edge of the screen. */
-async function expectNoOverflow(page: Page, width: number) {
-  const widest = await page.getByTestId("score-report").evaluate((root) =>
-    Math.max(...[root, ...root.querySelectorAll("*")].map((el) => el.getBoundingClientRect().right)),
-  );
-  expect(widest).toBeLessThanOrEqual(width);
 }
 
 test("an attempt from before time was tracked: its scores, time not recorded, and a first-attempt tile", async ({ page }) => {

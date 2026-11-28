@@ -37,6 +37,8 @@ type Props = {
   lastCode?: Record<string, CodeView | null>;
   /** Where "Review your code" goes: the exam's workspace, or (My attempts) open every question here. */
   review: { href: string } | "open-all";
+  /** After Submit: the readiness meter for this exam before and after this attempt. */
+  readiness?: { before: number; after: number } | null;
 };
 
 /**
@@ -46,7 +48,7 @@ type Props = {
  * budget; then every question with filters, each opening to its test cases.
  * Shared by the results page and My attempts.
  */
-export function ScoreReport({ report, userId, kicker, testids, notice, lastCode, review }: Props) {
+export function ScoreReport({ report, userId, kicker, testids, notice, lastCode, review, readiness }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [filter, setFilter] = useState<ReportFilter>(NO_FILTER);
@@ -153,6 +155,8 @@ export function ScoreReport({ report, userId, kicker, testids, notice, lastCode,
           {timeRecorded && !noTimeSpent ? formatDuration(activeMs) : <Quiet>{noTimeSpent ? "None" : "Not recorded"}</Quiet>}
         </Stat>
       </dl>
+
+      {readiness && <ReadinessChange before={readiness.before} after={readiness.after} />}
 
       {lost.length > 0 && (
         <section aria-labelledby="lost-heading" data-testid="lost-points" className="-mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
@@ -291,6 +295,32 @@ export function ScoreReport({ report, userId, kicker, testids, notice, lastCode,
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** "Readiness 71 → 75 +4", the +4 floating up, with the way to the meter. */
+function ReadinessChange({ before, after }: { before: number; after: number }) {
+  const change = after - before;
+  return (
+    <section
+      data-testid="readiness-change"
+      aria-label="Readiness for this exam"
+      className="-mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded border border-[#3c3c3c] bg-[#252526] px-4 py-3 text-sm"
+    >
+      <span className="text-neutral-400">Readiness</span>
+      <span data-testid="readiness-values" className="text-lg font-semibold tabular-nums text-neutral-100">
+        {before} → {after}
+      </span>
+      <span
+        data-testid="readiness-delta"
+        className={`float-up font-semibold tabular-nums ${change > 0 ? "text-emerald-400" : change < 0 ? "text-amber-300" : "text-neutral-400"}`}
+      >
+        {change > 0 ? `+${change}` : change < 0 ? `−${-change}` : "no change"}
+      </span>
+      <Link href="/progress" data-testid="readiness-link" className="ml-auto text-neutral-300 underline hover:text-neutral-100">
+        See your progress
+      </Link>
+    </section>
   );
 }
 

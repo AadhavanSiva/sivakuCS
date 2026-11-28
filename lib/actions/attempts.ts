@@ -19,6 +19,7 @@ import {
   startAttempt,
 } from "@/lib/db/attempts";
 import { getDb } from "@/lib/db/pool";
+import { readinessChange } from "@/lib/db/progress";
 import { type ReportData, reportFromAccount } from "@/lib/report/report";
 
 export type SaveResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -53,10 +54,18 @@ export async function recordSubmissionAction(input: SubmissionInput): Promise<Sa
   return asUser((userId) => recordSubmission(getDb(), userId, input));
 }
 
-/** The score report for one of the user's own attempts, from the account; null if there is no such attempt of theirs. */
-export async function attemptReportAction(attemptId: string): Promise<SaveResult<{ report: ReportData | null }>> {
+/**
+ * The score report for one of the user's own attempts, from the account,
+ * with the readiness meter before and after it (null until submitted);
+ * report null if there is no such attempt of theirs.
+ */
+export async function attemptReportAction(
+  attemptId: string,
+): Promise<SaveResult<{ report: ReportData | null; readiness: { before: number; after: number } | null }>> {
   return asUser(async (userId) => {
-    const detail = await getAttemptDetail(getDb(), userId, attemptId);
-    return { report: detail && reportFromAccount(getExam(detail.attempt.examId), detail) };
+    const db = getDb();
+    const detail = await getAttemptDetail(db, userId, attemptId);
+    if (!detail) return { report: null, readiness: null };
+    return { report: reportFromAccount(getExam(detail.attempt.examId), detail), readiness: await readinessChange(db, userId, attemptId) };
   });
 }
