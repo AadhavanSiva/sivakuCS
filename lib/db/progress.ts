@@ -7,11 +7,11 @@ import {
   type AttemptRecord,
   type QuestionRecord,
   type Readiness,
-  WINDOW_DAYS,
   attemptsToFirmUp,
   displayPercent,
   examResults,
   readiness,
+  servedIn,
   slotOf,
 } from "../stats/readiness";
 import { InvalidInput, isUuid } from "./attempts";
@@ -20,20 +20,30 @@ import type { Queryable } from "./db";
 export const GOAL_MIN = 50;
 export const GOAL_MAX = 100;
 
-/** Everything the meter needs for one user: their attempts, and results from attempts submitted in the window. */
+/** Everything the meter needs for one user: their attempts, and every result in them (only submitted ones in the window are scored). */
 export type History = { attempts: (AttemptRecord & { examId: string })[]; records: QuestionRecord[] };
 
 export async function loadHistory(db: Queryable, userId: string): Promise<History> {
-  const attempts = await db.query<{ id: string; exam_id: string; started_at: Date; submitted_at: Date | null; timed: boolean }>(
-    `select id, exam_id, started_at, submitted_at, timed from attempts where user_id = $1`,
+  const attempts = await db.query<{
+    id: string;
+    exam_id: string;
+    started_at: Date;
+    submitted_at: Date | null;
+    timed: boolean;
+    last_result_at: Date | null;
+  }>(
+    `select a.id, a.exam_id, a.started_at, a.submitted_at, a.timed,
+       (select max(r.updated_at) from question_results r where r.attempt_id = a.id) as last_result_at
+     from attempts a where a.user_id = $1`,
     [userId],
   );
-  // A day's slack on the window: examResults applies it exactly.
-  const records = await db.query<{ attempt_id: string; question_id: string; points: number; max_points: number }>(
-    `select r.attempt_id, r.question_id, r.points, r.max_points
+  // Results from every attempt: unsubmitted ones decide only what counts as served (3.7).
+  const records = await db.query<{ attempt_id: string; question_id: string; points: number; max_points: number; active: boolean }>(
+    `select r.attempt_id, r.question_id, r.points, r.max_points,
+       (coalesce(r.active_ms, 0) > 0 or coalesce(r.runs, 0) > 0 or coalesce(r.tests, 0) > 0) as active
      from question_results r join attempts a on a.id = r.attempt_id
-     where a.user_id = $1 and a.submitted_at is not null and a.submitted_at > now() - make_interval(days => $2)`,
-    [userId, WINDOW_DAYS + 1],
+     where a.user_id = $1`,
+    [userId],
   );
   return {
     attempts: attempts.rows.map((a) => ({
@@ -42,8 +52,15 @@ export async function loadHistory(db: Queryable, userId: string): Promise<Histor
       startedAt: a.started_at.getTime(),
       submittedAt: a.submitted_at?.getTime() ?? null,
       timed: a.timed,
+      lastActivityAt: a.last_result_at?.getTime() ?? null,
     })),
-    records: records.rows.map((r) => ({ attemptId: r.attempt_id, questionId: r.question_id, points: r.points, maxPoints: r.max_points })),
+    records: records.rows.map((r) => ({
+      attemptId: r.attempt_id,
+      questionId: r.question_id,
+      points: r.points,
+      maxPoints: r.max_points,
+      active: r.active,
+    })),
   };
 }
 
@@ -55,8 +72,15 @@ export function examReadiness(exam: Exam, history: History, now: number, without
   return readiness(slots, examResults(exam.questions.map((q) => q.id), attempts, records, now));
 }
 
-/** Whether the user has been served this exam at all: any attempt, submitted or not, makes later ones repeats. */
-export const servedBefore = (examId: string, history: History) => history.attempts.some((a) => a.examId === examId);
+/**
+ * Whether the next attempt at this exam would be all repeats: every question
+ * already served by some attempt (servedIn). Partly served counts as not yet,
+ * so the "more attempts" count errs towards fewer.
+ */
+export function servedBefore(exam: Exam, history: History): boolean {
+  const attempts = history.attempts.filter((a) => a.examId === exam.id);
+  return exam.questions.every((q) => attempts.some((a) => servedIn(a, q.id, history.records)));
+}
 
 /** The meter before and after one submitted attempt of the user's, for its score report; null if it is not theirs or not submitted. */
 export async function readinessChange(db: Queryable, userId: string, attemptId: string, now = Date.now()) {
@@ -143,7 +167,7 @@ export type ProgressCardData = {
   band: number;
   /** More timed attempts that would end the early estimate; 0 once it is firm. */
   attemptsNeeded: number;
-  /** Whether any attempt at this exam has been started: the next one is a repeat. */
+  /** Whether earlier attempts served every question: the next one is all repeats. */
   served: boolean;
   slots: CardSlot[];
   goal: { target: number; reachedAt: number | null } | null;
@@ -151,7 +175,7 @@ export type ProgressCardData = {
 
 export function progressCard(exam: Exam, history: History, goal: Goal | undefined, now: number): ProgressCardData {
   const r = examReadiness(exam, history, now);
-  const served = servedBefore(exam.id, history);
+  const served = servedBefore(exam, history);
   return {
     examId: exam.id,
     title: exam.meta.title,

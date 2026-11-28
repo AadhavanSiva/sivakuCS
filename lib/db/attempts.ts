@@ -275,18 +275,29 @@ async function openAttempt(tx: Queryable, userId: string, attempt: Attempt) {
  * served variants must be recorded and checked here instead.
  * Shared by writing (stored with the result) and reading.
  */
+// New or repeat (handoff 3.7, refined in review): a repeat if an earlier
+// attempt by the user served the question. It served it only if the question
+// had activity there (active time, a Run or a Test), or the attempt stayed
+// open at least 2 minutes (started_at to its last saved result or its
+// submission), when it offered the question (the same exam, or a result for
+// it). The same rule as servedIn in lib/stats/readiness.ts: keep them in step.
 const REPEAT_SQL = (user: string, attempt: string, question: string) => `exists (
   select 1 from attempts earlier
   where earlier.user_id = ${user} and earlier.id <> ${attempt}
     and earlier.started_at < (select started_at from attempts where id = ${attempt})
-    and (earlier.exam_id = (select exam_id from attempts where id = ${attempt})
-      or exists (select 1 from question_results earlier_r where earlier_r.attempt_id = earlier.id and earlier_r.question_id = ${question})))`;
+    and (
+      exists (select 1 from question_results er where er.attempt_id = earlier.id and er.question_id = ${question}
+        and (er.active_ms > 0 or er.runs > 0 or er.tests > 0))
+      or ((earlier.exam_id = (select exam_id from attempts where id = ${attempt})
+          or exists (select 1 from question_results er where er.attempt_id = earlier.id and er.question_id = ${question}))
+        and greatest(earlier.submitted_at, (select max(er.updated_at) from question_results er where er.attempt_id = earlier.id))
+          >= earlier.started_at + interval '2 minutes')))`;
 
 async function saveQuestion(tx: Queryable, userId: string, attempt: Attempt, q: ScoredQuestion) {
   const s = q.stats;
   // Stats only grow during an attempt; a sender without them (a page from
   // before V2) leaves the stored ones alone. Whether it is a repeat is
-  // fixed the first time the question is saved.
+  // worked out again at each save (an earlier attempt may have been saved to since).
   await tx.query(
     `insert into question_results
        (attempt_id, question_id, points, max_points, compiled, cases, variant, repeat, active_ms, runs, tests, first_pass_ms)
@@ -295,7 +306,7 @@ async function saveQuestion(tx: Queryable, userId: string, attempt: Attempt, q: 
        points = excluded.points, max_points = excluded.max_points, compiled = excluded.compiled,
        cases = excluded.cases, updated_at = now(),
        variant = excluded.variant,
-       repeat = coalesce(question_results.repeat, excluded.repeat),
+       repeat = excluded.repeat,
        active_ms = coalesce(excluded.active_ms, question_results.active_ms),
        runs = coalesce(excluded.runs, question_results.runs),
        tests = coalesce(excluded.tests, question_results.tests),
@@ -467,7 +478,7 @@ export async function getAttemptDetail(db: Queryable, userId: string, attemptId:
     first_pass_ms: number | null;
   }>(
     `select r.question_id, r.points, r.max_points, r.compiled, r.cases, r.variant,
-       -- Worked out afresh, not read from r.repeat: rows saved before this rule counted only submitted attempts.
+       -- Worked out afresh, not read from r.repeat: rows saved under earlier rules may differ.
        ${REPEAT_SQL("$2", "$1", "r.question_id")} as repeat,
        r.active_ms, r.runs, r.tests, r.first_pass_ms
      from question_results r join attempts a on a.id = r.attempt_id

@@ -15,6 +15,7 @@ import {
   goalState,
   readiness,
   resultWeight,
+  servedIn,
   slotOf,
 } from "../lib/stats/readiness";
 
@@ -124,8 +125,8 @@ test("an attempt submitted automatically when time ran out counts; one never sub
   const auto = examResults(ids(mt1), [attempt("auto", 0, true)], records(mt1, "auto", CASE1), NOW);
   expect(readiness(slotsOf(mt1), auto).expected).toBeCloseTo(76, 6);
 
-  // Abandoned first, then submitted: the abandoned one is ignored, and the later one is a repeat (3.7).
-  const attempts = [attempt("abandoned", 2, false), attempt("later", 1, true)];
+  // Abandoned first (after an hour's work), then submitted: the abandoned one is ignored, and the later one is a repeat (3.7).
+  const attempts = [{ ...attempt("abandoned", 2, false), lastActivityAt: NOW - 2 * DAY }, attempt("later", 1, true)];
   const stored = [...records(mt1, "abandoned", Array(10).fill(1)), ...records(mt1, "later", CASE1)];
   const results = examResults(ids(mt1), attempts, stored, NOW);
   expect(results).toHaveLength(10);
@@ -141,6 +142,51 @@ test("a question never opened counts as 0; only the first attempt at an exam is 
   expect(first.every((r) => r.isNew && !r.timed && r.ageDays === 3)).toBe(true);
   // "second" has no results stored at all: every question 0, and a repeat.
   expect(results.filter((r) => r.attemptId === "second").every((r) => r.f === 0 && !r.isNew)).toBe(true);
+});
+
+// 3.7 as refined in review: an earlier attempt served a question only with activity in it, or open 2+ minutes.
+const STARTED = NOW - 2 * DAY;
+const abandoned = (openMs: number | null): AttemptRecord => ({
+  id: "abandoned",
+  startedAt: STARTED,
+  submittedAt: null,
+  timed: true,
+  lastActivityAt: openMs === null ? null : STARTED + openMs,
+});
+const nextAttempt = (earlier: AttemptRecord, earlierRecords: QuestionRecord[]) => {
+  const next = attempt("next", 1, true);
+  const results = examResults(ids(mt1), [earlier, next], [...earlierRecords, ...records(mt1, "next", CASE1)], NOW);
+  return results.map((r) => r.isNew);
+};
+const q3 = ids(mt1)[2];
+
+test("an abandoned 10-second attempt with no activity serves nothing: the next attempt is all new", () => {
+  // Nothing saved at all (no Test, no Submit): no known last activity.
+  expect(nextAttempt(abandoned(null), [])).toEqual(Array(10).fill(true));
+  // Or a result saved 10 seconds in with no activity recorded in it.
+  const idle = [{ attemptId: "abandoned", questionId: ids(mt1)[0], points: 0, maxPoints: 4, active: false }];
+  expect(nextAttempt(abandoned(10_000), idle)).toEqual(Array(10).fill(true));
+  expect(servedIn(abandoned(10_000), ids(mt1)[0], idle)).toBe(false);
+});
+
+test("an abandoned attempt where only Q3 was Tested: only Q3 is a repeat", () => {
+  const tested = [{ attemptId: "abandoned", questionId: q3, points: 4, maxPoints: 8, active: true }];
+  const isNew = nextAttempt(abandoned(40_000), tested);
+  expect(isNew).toEqual(ids(mt1).map((id) => id !== q3));
+  // And the meter weighs it so: Q3 at half weight, the rest in full.
+  const next = readiness(slotsOf(mt1), examResults(ids(mt1), [abandoned(40_000), attempt("next", 1, true)], [...tested, ...records(mt1, "next", CASE1)], NOW));
+  expect(next.slots.map((s) => s.W.toFixed(3))).toEqual(next.slots.map((s, i) => (i === 2 ? 0.5 : 1) * 0.5 ** (1 / 14)).map((w) => w.toFixed(3)));
+});
+
+test("an abandoned 3-minute attempt serves every question: the next attempt is all repeats", () => {
+  const idle = [{ attemptId: "abandoned", questionId: ids(mt1)[0], points: 0, maxPoints: 4, active: false }];
+  expect(nextAttempt(abandoned(3 * 60_000), idle)).toEqual(Array(10).fill(false));
+  // The line is 2 minutes exactly.
+  expect(servedIn(abandoned(2 * 60_000), q3, [])).toBe(true);
+  expect(servedIn(abandoned(2 * 60_000 - 1), q3, [])).toBe(false);
+  // A submitted attempt counts from start to submission.
+  expect(servedIn({ id: "s", startedAt: STARTED, submittedAt: STARTED + 90_000, timed: true }, q3, [])).toBe(false);
+  expect(servedIn({ id: "s", startedAt: STARTED, submittedAt: STARTED + 150_000, timed: true }, q3, [])).toBe(true);
 });
 
 // ---- What the page says ----------------------------------------------------

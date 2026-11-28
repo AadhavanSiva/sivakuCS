@@ -475,8 +475,8 @@ to Submit, or to now), scaling them down in proportion if they are not.
 The **score report** (`components/report/ScoreReport.tsx`) is the results
 page after Submit and `/attempts/[id]`, read from the account. Each
 question's budget is points × 0.6 minutes (`lib/report/pace.ts`); "repeat"
-means the user submitted an earlier attempt containing that question (that
-variant).
+means an earlier attempt served that question, as for the readiness meter
+below.
 
 ### Readiness meter and goals
 
@@ -486,9 +486,12 @@ days (`lib/stats/readiness.ts`, exactly as section 3 of the design handoff
 specifies, with its worked examples as unit tests in
 `e2e/readiness.spec.ts`): each result weighted 1 for a first try or 0.5 for
 a repeat, × 0.8 untimed, halving every 14 days; a question with no results
-counts as 50%. "Repeat" means the variant was served in any earlier attempt,
-submitted or not; with one variant per slot, that is any earlier attempt at
-the exam. Below a mean slot weight of 1.5 the meter is an "early estimate",
+counts as 50%. "Repeat" means the variant was served in an earlier attempt,
+submitted or not. An attempt served a question only if that question had
+activity in it (active time, a Run or a Test) or the attempt stayed open at
+least 2 minutes (start to its last saved result or submission), so a
+mis-click doesn't use up a first try. With one variant per slot, any such
+attempt at the exam counts. Below a mean slot weight of 1.5 the meter is an "early estimate",
 and a goal does not count as reached. A goal reached for the first time is
 noted in `goals.reached_at`, so its celebration plays once. The score
 report after Submit shows the meter before and after the attempt.

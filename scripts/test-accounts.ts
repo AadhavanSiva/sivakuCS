@@ -280,8 +280,8 @@ test("new or repeat (served in any earlier attempt), and the comparison with the
   const t0 = Date.now() - 3 * 60 * 60_000;
   const [first, second, third] = [uuid(), uuid(), uuid()];
 
-  // Served is enough (handoff 3.7): an attempt never submitted, with only Q1 tested, makes every
-  // question of the exam a repeat later, since every attempt at the exam serves all its questions.
+  // Served is enough (handoff 3.7): an attempt never submitted, open for hours (its Test was saved
+  // just now), served every question of the exam, so all are repeats later.
   await saveCheckpoint(db, user, { attempt: at(exam.id, first, t0), question: sent(q1, true) });
   const firstDetail = (await getAttemptDetail(db, user, first))!;
   assert.deepEqual(firstDetail.results.map((r) => r.repeat), [false]);
@@ -306,6 +306,55 @@ test("new or repeat (served in any earlier attempt), and the comparison with the
   const theirDetail = (await getAttemptDetail(db, other, theirs))!;
   assert.equal(theirDetail.previous, null);
   assert.ok(theirDetail.results.every((r) => r.repeat === false));
+});
+
+test("served (3.7, refined): an earlier attempt needs activity in a question, or 2 minutes open", async () => {
+  const { loadHistory, examReadiness } = await import("../lib/db/progress");
+  const passing = bank.questions.map((q) => sent(q, true));
+  const q3 = bank.questions[2];
+  /** An abandoned attempt, then a submitted one: the second's repeat flags from the report, the stored ones, and the meter. */
+  async function after(name: string, openMs: number, abandon: (user: string, attempt: ReturnType<typeof at>) => Promise<unknown>) {
+    const user = await upsertUser(db, name);
+    const now = Date.now();
+    const earlier = { ...at(bank.id, uuid(), now - openMs), timed: true };
+    await abandon(user, earlier);
+    const next = uuid();
+    await recordSubmission(db, user, { attempt: { ...at(bank.id, next, now - 1_000), timed: true }, automatic: false, questions: passing });
+    const report = (await getAttemptDetail(db, user, next))!.results.map((r) => r.repeat);
+    const stored = (
+      await db.query<{ repeat: boolean }>(
+        `select r.repeat from question_results r where attempt_id = $1 order by array_position($2::text[], r.question_id)`,
+        [next, bank.questions.map((q) => q.id)],
+      )
+    ).rows.map((r) => r.repeat);
+    const meter = examReadiness(bank, await loadHistory(db, user), Date.now()).slots.map((s) => s.results[0].isNew === false);
+    return { report, stored, meter };
+  }
+  const all = (repeat: boolean) => bank.questions.map(() => repeat);
+
+  // 10 seconds, nothing pressed: nothing reaches the server, so nothing was served.
+  assert.deepEqual(await after("served-10s", 10_000, (user, earlier) => startAttempt(db, user, earlier)), {
+    report: all(false),
+    stored: all(false),
+    meter: all(false),
+  });
+
+  // 40 seconds, Q3 Tested: only Q3.
+  const tested = sentIn(q3, false, { activeMs: 20_000, runs: 0, tests: 1, firstFullPassMs: null });
+  const onlyQ3 = bank.questions.map((q) => q.id === q3.id);
+  assert.deepEqual(await after("served-q3", 40_000, (user, earlier) => saveCheckpoint(db, user, { attempt: earlier, question: tested })), {
+    report: onlyQ3,
+    stored: onlyQ3,
+    meter: onlyQ3,
+  });
+
+  // 3 minutes (its last result saved now): every question.
+  const idle = sent(bank.questions[0], false);
+  assert.deepEqual(await after("served-3m", 3 * 60_000, (user, earlier) => saveCheckpoint(db, user, { attempt: earlier, question: idle })), {
+    report: all(true),
+    stored: all(true),
+    meter: all(true),
+  });
 });
 
 test("db/schema.sql upgrades a V1 database in place: old rows stay, with no time data", async () => {
@@ -454,7 +503,7 @@ test("readiness from the account: submitted attempts only, and the change one at
   const firstIds = bank.questions.slice(0, 5).map((q) => q.id);
   const secondIds = bank.questions.slice(0, 8).map((q) => q.id);
 
-  // Never submitted: ignored, but it is the first attempt at the exam, so later ones are repeats.
+  // Never submitted: ignored, but open for hours, so it served the exam and later attempts are repeats.
   const abandoned = uuid();
   await saveCheckpoint(db, user, { attempt: { ...at(bank.id, abandoned, t0), timed: true }, question: sent(bank.questions[0], true) });
   let r = examReadiness(bank, await loadHistory(db, user), Date.now());

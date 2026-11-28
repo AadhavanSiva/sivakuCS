@@ -51,7 +51,7 @@ create table if not exists question_results (
 -- V2: per-question summaries, never keystrokes. All null on results saved
 -- before V2 ("time not recorded").
 --   variant        the bank variant served ("a", "b", "c"); null outside a bank
---   repeat         the user had submitted this question in an earlier attempt
+--   repeat         an earlier attempt served this question (activity in it, or open 2+ minutes)
 --   active_ms      active time: editor or console focused, tab visible, input in the last 60 s
 --   runs, tests    presses of Run and Test
 --   first_pass_ms  active time at the first Test or Submit that earned every point

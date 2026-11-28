@@ -3,6 +3,12 @@
 // exam today, with a range. An estimate, never called a probability.
 //
 // Pure functions only, so the worked examples in 3.6 are unit tests.
+//
+// One change from the handoff, agreed in the Part F review: 3.7's "served"
+// is narrowed. An earlier attempt served a question only if that question
+// had activity in it (active time > 0, a Run, or a Test), or the attempt
+// stayed open at least 2 minutes (started_at to its last activity or
+// submission). Otherwise it doesn't make later results repeats. See servedIn.
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -20,6 +26,8 @@ export const NO_DATA_ESTIMATE = 0.5;
 export const CONFIDENT_AVG_W = 1.5;
 /** 3.5: "close" is within this many points below the goal. */
 export const CLOSE_POINTS = 5;
+/** 3.7, as refined in review: an attempt open at least this long served all its questions. */
+export const SERVED_OPEN_MS = 2 * 60_000;
 
 /** One slot of the exam: its questions' position in it and its points. */
 export type SlotSpec = { key: string; points: number };
@@ -96,8 +104,42 @@ export function readiness(slots: SlotSpec[], results: SlotResult[]): Readiness {
 /** "cs180/midterm-1/slot-09/variant-a" → "cs180/midterm-1/slot-09": a variant's slot. Outside a bank, the question itself. */
 export const slotOf = (questionId: string) => questionId.replace(/\/variant-[a-z]$/, "");
 
-export type AttemptRecord = { id: string; startedAt: number; submittedAt: number | null; timed: boolean };
-export type QuestionRecord = { attemptId: string; questionId: string; points: number; maxPoints: number };
+export type AttemptRecord = {
+  id: string;
+  startedAt: number;
+  submittedAt: number | null;
+  timed: boolean;
+  /** When a result in it was last saved (a Test or Submit); null with none. */
+  lastActivityAt?: number | null;
+};
+export type QuestionRecord = {
+  attemptId: string;
+  questionId: string;
+  points: number;
+  maxPoints: number;
+  /** The question had activity in the attempt: active time above 0, a Run, or a Test. */
+  active?: boolean;
+};
+
+/**
+ * Whether an attempt served a question (3.7, refined in review so a mis-click
+ * doesn't cost a student their first tries). It did only if either
+ *   (a) that question had activity in it: active time > 0, a Run, or a Test; or
+ *   (b) the attempt stayed open at least 2 minutes, from started_at to its
+ *       last activity (its last saved result) or its submission.
+ * So an attempt abandoned after 10 seconds serves nothing, and one abandoned
+ * after Testing only Q3 (within 2 minutes) serves only Q3. An attempt that
+ * leaves nothing on the server (no Test, never submitted) has no known last
+ * activity, so it serves only by (a), which it can't: it serves nothing.
+ *
+ * The same rule is SQL in lib/db/attempts.ts (REPEAT_SQL), for the score
+ * report's New badge and the stored repeat flag; keep the two in step.
+ */
+export function servedIn(attempt: AttemptRecord, questionId: string, records: QuestionRecord[]): boolean {
+  if (records.some((r) => r.attemptId === attempt.id && r.questionId === questionId && r.active)) return true;
+  const last = Math.max(attempt.submittedAt ?? -Infinity, attempt.lastActivityAt ?? -Infinity);
+  return last - attempt.startedAt >= SERVED_OPEN_MS;
+}
 
 /**
  * One exam's results for the meter: every question of every attempt
@@ -105,21 +147,25 @@ export type QuestionRecord = { attemptId: string; questionId: string; points: nu
  * out counts; one never submitted does not), with 0 for a question that
  * has no result in it.
  *
- * New (3.7) is per variant, per student, forever. With one variant per slot
- * (variant a), every attempt at the exam serves all of its questions, so a
- * result is new only in the student's first attempt at the exam, submitted
- * or not. When fresh exams serve other variants, this must check the
- * variants each earlier attempt served instead.
+ * New (3.7) is per variant, per student, forever: a result is a repeat if
+ * any earlier attempt at the exam, submitted or not, served that question
+ * (servedIn). With one variant per slot (variant a), every attempt at the
+ * exam offers all of its questions. When fresh exams serve other variants,
+ * this must also check which variant each earlier attempt served.
+ *
+ * `records` holds every attempt's results, submitted or not, for servedIn;
+ * only submitted attempts' results are scored.
  */
 export function examResults(questionIds: string[], attempts: AttemptRecord[], records: QuestionRecord[], now: number): SlotResult[] {
   const results: SlotResult[] = [];
   for (const attempt of attempts) {
     if (attempt.submittedAt === null || now - attempt.submittedAt > WINDOW_DAYS * DAY_MS) continue;
-    const isNew = !attempts.some((other) => other.id !== attempt.id && other.startedAt < attempt.startedAt);
+    const earlier = attempts.filter((other) => other.id !== attempt.id && other.startedAt < attempt.startedAt);
     const ageDays = Math.max(0, Math.floor((now - attempt.submittedAt) / DAY_MS));
     for (const questionId of questionIds) {
       const record = records.find((r) => r.attemptId === attempt.id && r.questionId === questionId);
       const f = record && record.maxPoints > 0 ? Math.min(Math.max(record.points / record.maxPoints, 0), 1) : 0;
+      const isNew = !earlier.some((other) => servedIn(other, questionId, records));
       results.push({ slot: slotOf(questionId), f, isNew, timed: attempt.timed, ageDays, attemptId: attempt.id });
     }
   }
