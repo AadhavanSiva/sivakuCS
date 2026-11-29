@@ -1,12 +1,11 @@
 // Complete: you do not need to open or change this file.
 
 void main() {
-    MinStack stack = new LowStack(new LinkedStack(), new LinkedStack());
-    stack.push(5);
-    stack.push(3);
-    stack.push(8);
-    IO.println("Smallest: " + stack.min());
-    IO.println("Popped: " + stack.pop());
-    IO.println("Popped: " + stack.pop());
-    IO.println("Smallest: " + stack.min());
+    WaitingLine line = new PairQueue(new LinkedStack(), new LinkedStack());
+    line.add(1);
+    line.add(2);
+    line.add(3);
+    IO.println("Removed: " + line.remove());
+    IO.println("Front: " + line.peek());
+    IO.println("Removed: " + line.remove());
 }

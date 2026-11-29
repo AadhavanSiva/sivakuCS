@@ -1,0 +1,9 @@
+{
+  "title": "Use the toolbox",
+  "points": 16,
+  "topics": ["Agent loops", "ArrayList", "Strings"],
+  "difficulty": "medium",
+  "editable": ["Assistant.java"],
+  "readOnly": ["Main.java", "Model.java", "Toolbox.java", "Tool.java"],
+  "reference": "agents"
+}

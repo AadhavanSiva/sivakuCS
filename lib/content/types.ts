@@ -10,7 +10,11 @@ export type ExamMeta = {
   topics?: string[];
   /** Markdown shown on the Exam Instructions slide. */
   instructions: string;
-  /** Unfinished: excused from the 100-points-per-exam rule. */
+  /**
+   * Unreleased: development only, like the samples (left off the exam list
+   * and Progress, and its pages 404 in production), and excused from the
+   * 100-points-per-exam rule.
+   */
   draft?: boolean;
 };
 

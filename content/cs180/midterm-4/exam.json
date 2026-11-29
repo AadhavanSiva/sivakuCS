@@ -1,13 +1,14 @@
 {
   "title": "Midterm 4",
   "minutes": 60,
+  "draft": true,
   "topics": [
     "Agent loops",
     "Agent verification",
-    "JUnit",
     "Dynamic arrays",
     "Linked lists",
-    "Stacks"
+    "Stacks",
+    "Queues"
   ],
   "instructions": "6 free-response coding questions, worth 14 to 18 points each.\n\nEach question has one visible test, the sample, worth 0 points: if it fails, you see why. The hidden tests carry all the points and show only whether they passed. Where a question gives a read-only `Main.java`, you can Run it to try your code.\n\nThe reference sheet below each question lists the methods you may use."
 }

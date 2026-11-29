@@ -117,6 +117,12 @@ export type TestsFile = {
   timeLimitMs?: number;
   /** junit: the student's test class, run by the sandbox's small JUnit 5 runner. */
   testClass?: string;
+  /**
+   * junit: test methods the student must keep, as when repairing given
+   * tests: each must still be in the class and run (not removed, renamed or
+   * @Disabled). If one is missing, the pass cases fail, so the question scores 0.
+   */
+  keepTests?: string[];
   cases: TestCase[];
 };
 

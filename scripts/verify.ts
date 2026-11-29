@@ -199,6 +199,11 @@ function checkQuestion(dir: string, question: Question, problems: Problems) {
   if (tests.kind === "junit") {
     if (!tests.testClass) problems.push("tests.json: a junit question needs testClass");
     if (!cases.some((c) => c.expect === "pass")) problems.push("tests.json: a junit question needs a pass-on-correct case");
+    for (const name of tests.keepTests ?? []) {
+      if (!new RegExp(`void\\s+${name}\\s*\\(`).test(Object.values(question.starter).join("\n"))) {
+        problems.push(`tests.json: keepTests names ${name}, which the starter does not have`);
+      }
+    }
   }
   if (meta.reference && !question.reference) problems.push(`meta.json: reference sheet sheets/${meta.reference}.md is missing`);
   if (meta.warmUp && !cases.some((c) => c.concurrent)) problems.push('tests.json: a question with a warmUp needs its threaded cases marked "concurrent": true');

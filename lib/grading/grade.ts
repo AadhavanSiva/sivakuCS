@@ -139,7 +139,7 @@ export function runOptions(question: Question): string {
 }
 
 type TestRun = {
-  tests: { name: string; passed: boolean; skipped: boolean; reason: string | null }[] | null;
+  tests: { name: string; method?: string; passed: boolean; skipped: boolean; reason: string | null }[] | null;
   error: string | null;
   runtimeFault: string | null;
 };
@@ -193,6 +193,13 @@ async function gradeJunit(java: JavaBackend, question: Question): Promise<CaseRe
     const failed = ran.filter((t) => !t.passed);
     if (testCase.expect === "pass") {
       if (ran.length === 0) return caseResult(testCase, i, false, { reason: "There are no tests to run." });
+      // Repairing given tests: each must still run (removed, renamed or @Disabled doesn't count).
+      const missing = (question.tests.keepTests ?? []).filter((name) => !ran.some((t) => t.method === `${name}()`));
+      if (missing.length > 0) {
+        return caseResult(testCase, i, false, {
+          reason: `Keep every one of the given tests: ${missing.map((m) => `${m}()`).join(", ")} ${missing.length === 1 ? "is" : "are"} missing or disabled.`,
+        });
+      }
       const why = failed.map((t) => `${t.name} failed: ${t.reason}`).join("\n");
       return caseResult(testCase, i, failed.length === 0, { reason: why });
     }

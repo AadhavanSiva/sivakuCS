@@ -17,3 +17,12 @@ export function listExams(): Exam[] {
 export function getExam(id: string): Exam | undefined {
   return exams.find((exam) => exam.id === id);
 }
+
+/**
+ * Exams students can open: in production, every exam except drafts
+ * (exam.json "draft": true, unreleased). In development, drafts too.
+ */
+export function getOpenExam(id: string): Exam | undefined {
+  const exam = getExam(id);
+  return exam && !(exam.meta.draft && process.env.NODE_ENV === "production") ? exam : undefined;
+}

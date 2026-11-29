@@ -1,21 +1,22 @@
-# Q6: Keep the smallest
+# Q6: A queue on two stacks
 
-`MinStack`, `Stack` and `LinkedStack` are given. `Stack` has no way to look at the top number without popping it,
+`WaitingLine`, `Stack` and `LinkedStack` are given. `Stack` has no way to look at the top number without popping it,
 and `pop` on an empty stack throws a `RuntimeException`.
 
-Complete `LowStack` in `LowStack.java`, a `MinStack` kept on the two stacks its constructor is given: `values` holds
-every number pushed, and `lows` holds the smallest numbers so far.
+Complete `PairQueue` in `PairQueue.java`, a `WaitingLine` kept on the two stacks its constructor is given, `in` and
+`out`:
 
-- `push(value)` pushes the value on `values`. If `lows` is empty, or the value is at most the number on top of
-  `lows`, it pushes the value on `lows` too.
-- `pop()` pops the top number of `values` and returns it. If that number equals the number on top of `lows`, it pops
-  `lows` too.
-- `min()` returns the number on top of `lows`, leaving both stacks as they were. (To read a top number, pop it and
-  push it back.)
-- `isEmpty()` returns whether the stack holds no numbers.
-- `pop()` and `min()` on an empty `LowStack` throw a `RuntimeException` with the message `the stack is empty`.
+- `add(value)` pushes the value onto `in`.
+- `remove()` and `peek()` take the front number from `out`. If `out` is empty when they are called, they first move
+  every number from `in` to `out`, one at a time (pop from `in`, push onto `out`), until `in` is empty. Numbers are
+  moved only when `out` is empty.
+- `remove()` pops the front number from `out` and returns it. `peek()` returns it and leaves it there (pop it and
+  push it back), so both stacks end as they were after any moving.
+- `isEmpty()` returns whether no numbers are waiting, on either stack.
+- `remove()` and `peek()` throw a `RuntimeException` with the message `nothing is waiting` when no numbers are
+  waiting.
 
-Keep the numbers only on the two stacks: `LowStack` may have no fields besides `values` and `lows`.
+Keep the numbers only on the two stacks: `PairQueue` may have no fields besides `in` and `out`.
 
 `Main.java` is read-only. Run it to try your class.
 
@@ -24,10 +25,9 @@ Keep the numbers only on the two stacks: `LowStack` may have no fields besides `
 Running `Main.java` prints:
 
 ```
-Smallest: 3
-Popped: 8
-Popped: 3
-Smallest: 5
+Removed: 1
+Front: 2
+Removed: 2
 ```
 
 The sample run is the visible test, worth 0 points. The hidden tests carry all the points.

@@ -3,20 +3,23 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { currentUserId } from "@/auth";
 import { Workspace } from "@/components/workspace/Workspace";
-import { getExam, listExams } from "@/lib/content";
+import { getOpenExam, listExams } from "@/lib/content";
 
 type Params = { course: string; exam: string };
 
 export function generateStaticParams(): Params[] {
-  return listExams().map((exam) => {
-    const [course, name] = exam.id.split("/");
-    return { course, exam: name };
-  });
+  // Drafts are left out in production.
+  return listExams()
+    .filter((exam) => getOpenExam(exam.id))
+    .map((exam) => {
+      const [course, name] = exam.id.split("/");
+      return { course, exam: name };
+    });
 }
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { course, exam } = await params;
-  const found = getExam(`${course}/${exam}`);
+  const found = getOpenExam(`${course}/${exam}`);
   return { title: found ? `${found.meta.title} · sivakuCS` : "sivakuCS" };
 }
 
@@ -32,7 +35,8 @@ export default function ExamPage({ params }: { params: Promise<Params> }) {
 
 async function ExamWorkspace({ params }: { params: Promise<Params> }) {
   const { course, exam } = await params;
-  const found = getExam(`${course}/${exam}`);
+  // A draft (unreleased) exam 404s in production.
+  const found = getOpenExam(`${course}/${exam}`);
   if (!found) notFound();
   // proxy.ts has already sent signed-out visitors away; the browser keeps
   // each user's attempt separately, by this id.

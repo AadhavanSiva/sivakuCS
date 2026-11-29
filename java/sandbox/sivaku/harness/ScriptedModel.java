@@ -18,9 +18,17 @@ import java.util.function.Function;
  * <p>Replies come either from a list (one per call, in order; then the
  * {@link #thenAlways} reply, if any) or from a rule over the transcript.
  * Asking past the end of a list with no {@code thenAlways} fails the test:
- * the student's loop asked the model more often than the scenario allows.
+ * the student's loop asked the model more often than the scenario allows;
+ * so does asking more than {@link #MAX_ASKS} times.
  */
 public final class ScriptedModel {
+
+    /**
+     * More asks than any scenario needs: past this, the test fails at once,
+     * so a loop that never stops fails its own case quickly instead of
+     * running until the time limit (and, in the browser, restarting Java).
+     */
+    public static final int MAX_ASKS = 1000;
 
     private final List<String> script;
     private final Function<List<String>, String> rule;
@@ -52,6 +60,9 @@ public final class ScriptedModel {
     public String reply(List<String> transcript) {
         if (transcript == null) {
             throw new AssertionError("the model was given null instead of the transcript");
+        }
+        if (seen.size() >= MAX_ASKS) {
+            throw new AssertionError("the model was asked more than " + MAX_ASKS + " times: the loop does not stop");
         }
         List<String> copy = Collections.unmodifiableList(new ArrayList<>(transcript));
         seen.add(copy);

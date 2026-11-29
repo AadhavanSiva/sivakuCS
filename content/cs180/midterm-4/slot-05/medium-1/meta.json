@@ -1,9 +1,9 @@
 {
-  "title": "Evaluate postfix",
+  "title": "Closing tags",
   "points": 18,
-  "topics": ["Stacks", "Strings", "Exceptions"],
+  "topics": ["Stacks", "Strings"],
   "difficulty": "medium",
-  "editable": ["Postfix.java"],
+  "editable": ["Markup.java"],
   "readOnly": ["Main.java", "Stack.java", "LinkedStack.java"],
   "reference": "data"
 }

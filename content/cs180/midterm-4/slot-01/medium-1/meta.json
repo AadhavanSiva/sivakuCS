@@ -1,9 +1,9 @@
 {
-  "title": "Use the toolbox",
+  "title": "Ask before acting",
   "points": 16,
   "topics": ["Agent loops", "ArrayList", "Strings"],
   "difficulty": "medium",
-  "editable": ["Assistant.java"],
-  "readOnly": ["Main.java", "Model.java", "Toolbox.java", "Tool.java"],
+  "editable": ["Steward.java"],
+  "readOnly": ["Main.java", "Model.java", "Tools.java", "Approver.java"],
   "reference": "agents"
 }

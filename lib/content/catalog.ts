@@ -21,12 +21,16 @@ function section(slug: string): { key: string; title: string; rank: number } {
   return { key: slug, title: "", rank: Number.MAX_SAFE_INTEGER - 1 };
 }
 
-/** Exams grouped for the exam list, keeping the content order inside each section. */
+/**
+ * Exams grouped for the exam list, keeping the content order inside each
+ * section. The samples and drafts (exam.json "draft": true) are for
+ * development only: listed only with includeSamples.
+ */
 export function examCatalog(exams: Exam[], { includeSamples }: { includeSamples: boolean }): CourseCatalog[] {
   const courses = new Map<string, Map<string, ExamSection & { rank: number }>>();
   for (const exam of exams) {
     const [course, slug] = exam.id.split("/");
-    if (slug === SAMPLES && !includeSamples) continue;
+    if ((slug === SAMPLES || exam.meta.draft) && !includeSamples) continue;
     const s = section(slug);
     const sections = courses.get(course) ?? new Map();
     courses.set(course, sections);

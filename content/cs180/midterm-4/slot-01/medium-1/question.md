@@ -1,22 +1,23 @@
-# Q1: Use the toolbox
+# Q1: Ask before acting
 
-`Model`, `Tool` and `Toolbox` are given. A `Model` remembers nothing between calls: each time, it must be given the
+`Model`, `Tools` and `Approver` are given. A `Model` remembers nothing between calls: each time, it must be given the
 whole transcript.
 
-Complete `run(String goal)` in `Assistant.java`. Each call of `run` starts a new transcript, an `ArrayList<String>`
-whose first line is `GOAL ` followed by the goal. Then, at most `maxSteps` times:
+Complete `run(String job)` in `Steward.java`. Each call of `run` starts a new transcript, an `ArrayList<String>`
+whose first line is `JOB` followed by a space and the job, and has its own `maxSteps` steps. Then, at most
+`maxSteps` times:
 
-1. Ask the model for its reply, giving it the transcript, and add the reply to the transcript.
-2. If the reply starts with `ANSWER `, return the text after `ANSWER `.
-3. If the reply starts with `USE `, the word after `USE ` names a tool and the text after the next single space
-   is its input (the input is empty if there is no space). Find the tool in the toolbox, then add one line:
-   - `ERROR no tool named <name>` if the toolbox has no such tool;
-   - `ERROR <message>` if using the tool throws a `RuntimeException`, where `<message>` is the exception's message;
-   - otherwise `OUTPUT <output>`, where `<output>` is what the tool returned.
-4. Any other reply adds nothing more.
+1. Ask the model for its reply, giving it the whole transcript, and add the reply to the transcript.
+2. If the reply starts with `DONE` followed by a space, return the rest of the reply after that space.
+3. If the reply starts with `DO` followed by a space, the rest of the reply after that space, exactly as written, is
+   a request. Ask the approver about it once:
+   - if it approves, carry the request out with the tools and add `OK ` followed by what the tools returned;
+   - if it refuses, add `REFUSED ` followed by the request. The tools must not carry out a refused request.
+4. Any other reply (one that starts with neither `DONE` and a space nor `DO` and a space) stays in the transcript, and
+   nothing else is added.
 
-Every reply uses one step, whatever happens next. If the model has not answered after `maxSteps` replies, return
-`OUT OF STEPS`. `getTranscript()` returns the transcript of the latest run.
+Every reply uses one step, whatever happens next: a refused request still uses its step. If the model has not
+answered after `maxSteps` replies, return `TIMED OUT`. `getTranscript()` returns the transcript of the latest run.
 
 `Main.java` is read-only. Run it to try your class.
 
@@ -25,13 +26,13 @@ Every reply uses one step, whatever happens next. If the model has not answered 
 Running `Main.java` prints:
 
 ```
-GOAL shout quiet please
-USE upper quiet please
-OUTPUT QUIET PLEASE
-USE lower x
-ERROR no tool named lower
-ANSWER QUIET PLEASE
-Result: QUIET PLEASE
+JOB plan dinner
+DO book a table for two
+OK done: book a table for two
+DO pay the deposit
+REFUSED pay the deposit
+DONE table booked
+Result: table booked
 ```
 
 The sample run is the visible test, worth 0 points. The hidden tests carry all the points.

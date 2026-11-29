@@ -3,20 +3,23 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { currentUserId } from "@/auth";
 import { Results } from "@/components/results/Results";
-import { getExam, listExams } from "@/lib/content";
+import { getOpenExam, listExams } from "@/lib/content";
 
 type Params = { course: string; exam: string };
 
 export function generateStaticParams(): Params[] {
-  return listExams().map((exam) => {
-    const [course, name] = exam.id.split("/");
-    return { course, exam: name };
-  });
+  // Drafts are left out in production.
+  return listExams()
+    .filter((exam) => getOpenExam(exam.id))
+    .map((exam) => {
+      const [course, name] = exam.id.split("/");
+      return { course, exam: name };
+    });
 }
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { course, exam } = await params;
-  const found = getExam(`${course}/${exam}`);
+  const found = getOpenExam(`${course}/${exam}`);
   return { title: found ? `Results: ${found.meta.title} · sivakuCS` : "sivakuCS" };
 }
 
@@ -31,7 +34,8 @@ export default function ResultsPage({ params }: { params: Promise<Params> }) {
 
 async function ExamResults({ params }: { params: Promise<Params> }) {
   const { course, exam } = await params;
-  const found = getExam(`${course}/${exam}`);
+  // A draft (unreleased) exam 404s in production.
+  const found = getOpenExam(`${course}/${exam}`);
   if (!found) notFound();
   const userId = await currentUserId();
   if (!userId) redirect("/");

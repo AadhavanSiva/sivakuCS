@@ -4,39 +4,40 @@ import sivaku.harness.Check;
 import sivaku.harness.Fields;
 
 /**
- * Hidden tests for LowStack on two instrumented stacks: after each call,
- * the value returned and what each stack holds. Each public static method is one case.
+ * Hidden tests for PairQueue on two instrumented stacks: after each call,
+ * the value returned and what each stack holds, so a test sees when
+ * numbers move. Each public static method is one case.
  */
 public class Harness {
 
     final List<String> log = new ArrayList<>();
-    final TestStack values = new TestStack("values", log);
-    final TestStack lows = new TestStack("lows", log);
-    final LowStack stack = new LowStack(values, lows);
+    final TestStack in = new TestStack("in", log);
+    final TestStack out = new TestStack("out", log);
+    final PairQueue queue = new PairQueue(in, out);
 
     /** Both stacks, bottom first. */
-    void holds(String what, int[] expectedValues, int[] expectedLows) {
-        values.recording.checkHolds(what, expectedValues);
-        lows.recording.checkHolds(what, expectedLows);
+    void holds(String what, int[] inside, int[] outside) {
+        in.recording.checkHolds(what, inside);
+        out.recording.checkHolds(what, outside);
     }
 
-    void push(int... numbers) {
+    void add(int... numbers) {
         for (int n : numbers) {
-            stack.push(n);
+            queue.add(n);
         }
     }
 
-    void pops(int expected) {
-        Check.equal("pop()", expected, stack.pop());
+    void removes(int expected) {
+        Check.equal("remove()", expected, queue.remove());
     }
 
-    void min(int expected) {
-        Check.equal("min()", expected, stack.min());
+    void peeks(int expected) {
+        Check.equal("peek()", expected, queue.peek());
     }
 
-    void emptyError(String what, Check.Action code) {
+    void nothingWaiting(String what, Check.Action code) {
         RuntimeException e = Check.throwsException(what, RuntimeException.class, code);
-        Check.equal(what + ": the exception's message", "the stack is empty", e.getMessage());
+        Check.equal(what + ": the exception's message", "nothing is waiting", e.getMessage());
     }
 
     static int[] of(int... numbers) {
@@ -45,111 +46,107 @@ public class Harness {
 
     public static void sampleFromTheHandout() {
         Harness h = new Harness();
-        h.push(5, 3, 8);
-        h.min(3);
-        h.pops(8);
-        h.pops(3);
-        h.min(5);
+        h.add(1, 2, 3);
+        h.removes(1);
+        h.peeks(2);
+        h.removes(2);
     }
 
-    public static void pushesOnBoth() {
+    public static void addPushesOntoIn() {
         Harness h = new Harness();
-        h.push(5);
-        h.holds("after push(5)", of(5), of(5));
-        h.push(3);
-        h.holds("after push(3)", of(5, 3), of(5, 3));
-        h.push(8);
-        h.holds("after push(8)", of(5, 3, 8), of(5, 3));
-        h.push(1);
-        h.holds("after push(1)", of(5, 3, 8, 1), of(5, 3, 1));
+        h.add(4, 5, 6);
+        h.holds("after adding 4, 5, 6", of(4, 5, 6), of());
     }
 
-    public static void equalSmallest() {
+    public static void firstRemoveMovesEverything() {
         Harness h = new Harness();
-        h.push(4, 4);
-        h.holds("after push(4) twice", of(4, 4), of(4, 4));
-        h.pops(4);
-        h.holds("after one pop()", of(4), of(4));
-        h.min(4);
+        h.add(4, 5, 6);
+        h.removes(4);
+        h.holds("after the first remove()", of(), of(6, 5));
     }
 
-    public static void popsLowsOnlyWhenEqual() {
+    public static void noMoveWhileOutHasNumbers() {
         Harness h = new Harness();
-        h.push(2, 7, 1);
-        h.pops(1);
-        h.holds("after pop() of 1", of(2, 7), of(2));
-        h.pops(7);
-        h.holds("after pop() of 7", of(2), of(2));
-        h.min(2);
+        h.add(4, 5, 6);
+        h.removes(4);
+        h.add(7);
+        h.holds("after adding 7", of(7), of(6, 5));
+        h.removes(5);
+        h.holds("after remove() of 5", of(7), of(6));
     }
 
-    public static void minChangesNothing() {
+    public static void moveAgainOnceOutIsEmpty() {
         Harness h = new Harness();
-        h.push(6, 2, 9);
-        h.min(2);
-        h.holds("after min()", of(6, 2, 9), of(6, 2));
-        h.min(2);
-        h.holds("after min() again", of(6, 2, 9), of(6, 2));
+        h.add(4, 5);
+        h.removes(4);
+        h.add(6, 7);
+        h.removes(5);
+        h.holds("out just emptied", of(6, 7), of());
+        h.removes(6);
+        h.holds("after moving again", of(), of(7));
+        h.removes(7);
+        h.holds("all taken", of(), of());
     }
 
-    public static void emptyThrows() {
+    public static void peekLeavesTheNumber() {
         Harness h = new Harness();
-        h.emptyError("pop() on a new LowStack", h.stack::pop);
-        h.emptyError("min() on a new LowStack", h.stack::min);
-        h.push(3);
-        h.pops(3);
-        h.emptyError("pop() once emptied", h.stack::pop);
-        h.emptyError("min() once emptied", h.stack::min);
+        h.add(8, 9);
+        h.peeks(8);
+        h.holds("after peek()", of(), of(9, 8));
+        h.peeks(8);
+        h.holds("after peek() again", of(), of(9, 8));
+        h.add(10);
+        h.removes(8);
+        h.peeks(9);
+        h.holds("near the end", of(10), of(9));
+    }
+
+    public static void nothingWaitingThrows() {
+        Harness h = new Harness();
+        h.nothingWaiting("remove() on a new PairQueue", h.queue::remove);
+        h.nothingWaiting("peek() on a new PairQueue", h.queue::peek);
+        h.add(3);
+        h.removes(3);
+        h.nothingWaiting("remove() once emptied", h.queue::remove);
+        h.nothingWaiting("peek() once emptied", h.queue::peek);
         h.holds("once emptied", of(), of());
     }
 
-    public static void isEmptyFollows() {
+    public static void isEmptySeesBothStacks() {
         Harness h = new Harness();
-        Check.equal("isEmpty() on a new LowStack", true, h.stack.isEmpty());
-        h.push(9, 10);
-        Check.equal("isEmpty() after two pushes", false, h.stack.isEmpty());
-        h.pops(10);
-        Check.equal("isEmpty() after one pop()", false, h.stack.isEmpty());
-        h.pops(9);
-        Check.equal("isEmpty() after two pop()s", true, h.stack.isEmpty());
+        Check.equal("isEmpty() on a new PairQueue", true, h.queue.isEmpty());
+        h.add(5);
+        Check.equal("isEmpty() with a number on in", false, h.queue.isEmpty());
+        h.add(6);
+        h.removes(5);
+        Check.equal("isEmpty() with a number on out", false, h.queue.isEmpty());
+        h.removes(6);
+        Check.equal("isEmpty() once both are taken", true, h.queue.isEmpty());
     }
 
     public static void onlyTheTwoStacks() {
-        Fields.only(LowStack.class, "values", "lows");
+        Fields.only(PairQueue.class, "in", "out");
         Harness h = new Harness();
-        h.push(4, 1);
-        h.holds("after push(4), push(1)", of(4, 1), of(4, 1));
+        h.add(1, 2);
+        h.removes(1);
+        h.holds("after add(1), add(2), remove()", of(), of(2));
     }
 
     public static void longerRun() {
         Harness h = new Harness();
-        h.push(7, 9, 3, 3, 8, 2);
-        h.min(2);
-        h.pops(2);
-        h.min(3);
-        h.pops(8);
-        h.pops(3);
-        h.min(3);
-        h.pops(3);
-        h.min(7);
-        h.push(7, 1);
-        h.holds("after pushing 7 and 1 again", of(7, 9, 7, 1), of(7, 7, 1));
-        h.pops(1);
-        h.pops(7);
-        h.min(7);
-        h.holds("near the end", of(7, 9), of(7));
-    }
-
-    public static void negativeNumbers() {
-        Harness h = new Harness();
-        h.push(-1, 0, -1, -3, -3);
-        h.holds("after the pushes", of(-1, 0, -1, -3, -3), of(-1, -1, -3, -3));
-        h.pops(-3);
-        h.min(-3);
-        h.pops(-3);
-        h.min(-1);
-        h.pops(-1);
-        h.min(-1);
-        h.holds("after three pop()s", of(-1, 0), of(-1));
+        h.add(1, 2, 3);
+        h.removes(1);
+        h.add(4, 5);
+        h.peeks(2);
+        h.removes(2);
+        h.removes(3);
+        h.holds("after taking 1, 2 and 3", of(4, 5), of());
+        h.add(6);
+        h.removes(4);
+        h.holds("after taking 4", of(), of(6, 5));
+        h.removes(5);
+        h.peeks(6);
+        h.removes(6);
+        Check.equal("isEmpty() at the end", true, h.queue.isEmpty());
     }
 }

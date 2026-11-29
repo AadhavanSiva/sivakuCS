@@ -4,15 +4,14 @@
 //
 // - ScriptedModel, RecordingTools and RecordingApprover record every call,
 //   so a hidden test can check the returned value, the exact transcript and
-//   each fake's calls. The approver is proven here on an approver loop at the
-//   practice test's level (a fixture, not served): Midterm 4's medium-1 for
-//   slot 1 uses a toolbox instead.
+//   each fake's calls: slot 1's versions use them, and a small approver loop
+//   here checks the fakes themselves, with a broken solution per trap.
 // - RecordingStack and Fields.only (slot 6), Check.bothWays (slot 4) and the
 //   JUnit mutation scoring (slot 2) are proven by the questions themselves,
 //   each with a broken solution per trap (npm run verify), and here in CheerpJ.
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { CONTENT_ROOT, loadBrokenVariants, loadExam, loadOtherSolutions, loadSolution, questionDirs } from "../lib/content/load";
+import { CONTENT_ROOT, loadBrokenVariants, loadOtherSolutions, loadQuestion, loadSolution, questionDirs } from "../lib/content/load";
 import { gradeQuestion } from "../lib/grading/grade";
 import type { GradeResult, Question } from "../lib/grading/types";
 import type { JavaFiles } from "../lib/java/programs";
@@ -174,11 +173,9 @@ test("the fake model, tools and approver record every call: an approver loop and
 
 // ---- every Midterm 4 question, in the browser --------------------------------
 
-test("Midterm 4 starters, solutions and broken solutions grade the same in the browser as on the JDK", async ({ page }) => {
-  test.setTimeout(15 * 60_000);
-  const examDir = join(CONTENT_ROOT, "cs180", "midterm-4");
-  const exam = loadExam(examDir);
-  const dirs = questionDirs(examDir);
+test("every version of every Midterm 4 slot: starters, solutions and broken solutions grade the same in the browser as on the JDK", async ({ page }) => {
+  test.setTimeout(20 * 60_000);
+  const dirs = questionDirs(join(CONTENT_ROOT, "cs180", "midterm-4"), { allVariants: true });
   const local = new LocalJava();
   const browser = await inBrowser(page);
   try {
@@ -186,12 +183,13 @@ test("Midterm 4 starters, solutions and broken solutions grade the same in the b
     for (const files of [{ "Gardener.java": CORRECT }, ...APPROVER_BROKEN.map((b) => b.files)]) {
       expect(summary(await gradeQuestion(browser, APPROVER_LOOP, files))).toEqual(summary(await gradeQuestion(local, APPROVER_LOOP, files)));
     }
-    for (const [i, question] of exam.questions.entries()) {
+    for (const dir of dirs) {
+      const question = loadQuestion(dir);
       const variants: Record<string, JavaFiles> = {
         starter: question.starter,
-        solution: loadSolution(dirs[i]),
-        ...loadOtherSolutions(dirs[i]),
-        ...loadBrokenVariants(dirs[i]),
+        solution: loadSolution(dir),
+        ...loadOtherSolutions(dir),
+        ...loadBrokenVariants(dir),
       };
       for (const [name, files] of Object.entries(variants)) {
         const expected = await gradeQuestion(local, question, files);

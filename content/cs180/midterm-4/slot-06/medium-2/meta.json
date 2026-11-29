@@ -1,0 +1,9 @@
+{
+  "title": "Keep the smallest",
+  "points": 18,
+  "topics": ["Stacks", "Interfaces"],
+  "difficulty": "medium",
+  "editable": ["LowStack.java"],
+  "readOnly": ["Main.java", "MinStack.java", "Stack.java", "LinkedStack.java"],
+  "reference": "data"
+}

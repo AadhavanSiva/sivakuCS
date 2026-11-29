@@ -76,7 +76,17 @@ export async function realJunitOutcomes(question: Question, studentFiles: JavaFi
       ]);
       allPassed.set(name, run.status === 0);
     }
-    const results = cases.map((c) => (c.expect === "pass" ? allPassed.get(c.implementation!)! : !allPassed.get(c.implementation!)!));
+    // keepTests, as grade.ts scores it: each kept test still declared and not @Disabled.
+    const source = Object.values(editable).join("\n");
+    const kept = (question.tests.keepTests ?? []).every((name) => {
+      const at = source.search(new RegExp(`void\\s+${name}\\s*\\(`));
+      if (at === -1) return false;
+      const before = source.slice(Math.max(0, source.lastIndexOf("}", at)), at);
+      return /@Test\b/.test(before) && !/@Disabled\b/.test(before);
+    });
+    const results = cases.map((c) =>
+      c.expect === "pass" ? kept && allPassed.get(c.implementation!)! : !allPassed.get(c.implementation!)!,
+    );
     const wrongOnCorrect = cases.some((c, i) => c.expect === "pass" && !results[i]);
     return wrongOnCorrect ? cases.map((c, i) => (c.expect === "pass" ? results[i] : false)) : results;
   } finally {

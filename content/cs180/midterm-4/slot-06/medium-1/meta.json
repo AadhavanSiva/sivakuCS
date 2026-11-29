@@ -1,9 +1,9 @@
 {
-  "title": "Keep the smallest",
+  "title": "A queue on two stacks",
   "points": 18,
-  "topics": ["Stacks", "Interfaces"],
+  "topics": ["Queues", "Stacks", "Interfaces"],
   "difficulty": "medium",
-  "editable": ["LowStack.java"],
-  "readOnly": ["Main.java", "MinStack.java", "Stack.java", "LinkedStack.java"],
+  "editable": ["PairQueue.java"],
+  "readOnly": ["Main.java", "WaitingLine.java", "Stack.java", "LinkedStack.java"],
   "reference": "data"
 }

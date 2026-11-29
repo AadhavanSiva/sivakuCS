@@ -3,14 +3,14 @@
   "timeLimitMs": 5000,
   "cases": [
     { "name": "Sample from the handout", "points": 0, "sample": true, "call": "sampleFromTheHandout" },
-    { "name": "Case 1", "points": 2, "call": "pushesOnBoth" },
-    { "name": "Case 2", "points": 2, "call": "equalSmallest" },
-    { "name": "Case 3", "points": 2, "call": "popsLowsOnlyWhenEqual" },
-    { "name": "Case 4", "points": 2, "call": "minChangesNothing" },
-    { "name": "Case 5", "points": 2, "call": "emptyThrows" },
-    { "name": "Case 6", "points": 2, "call": "isEmptyFollows" },
-    { "name": "Case 7", "points": 2, "call": "onlyTheTwoStacks" },
-    { "name": "Case 8", "points": 2, "call": "longerRun" },
-    { "name": "Case 9", "points": 2, "call": "negativeNumbers" }
+    { "name": "Case 1", "points": 2, "call": "addPushesOntoIn" },
+    { "name": "Case 2", "points": 2, "call": "firstRemoveMovesEverything" },
+    { "name": "Case 3", "points": 2, "call": "noMoveWhileOutHasNumbers" },
+    { "name": "Case 4", "points": 2, "call": "moveAgainOnceOutIsEmpty" },
+    { "name": "Case 5", "points": 2, "call": "peekLeavesTheNumber" },
+    { "name": "Case 6", "points": 2, "call": "nothingWaitingThrows" },
+    { "name": "Case 7", "points": 2, "call": "isEmptySeesBothStacks" },
+    { "name": "Case 8", "points": 2, "call": "onlyTheTwoStacks" },
+    { "name": "Case 9", "points": 2, "call": "longerRun" }
   ]
 }

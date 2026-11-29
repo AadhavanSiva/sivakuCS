@@ -1,9 +1,9 @@
 {
-  "title": "Catch the agent's flaws",
+  "title": "Repair the agent's tests",
   "points": 16,
   "topics": ["JUnit", "Agent verification"],
   "difficulty": "medium",
-  "editable": ["BarrelTest.java"],
-  "readOnly": ["RainBarrel.java", "AgentBarrel.java"],
+  "editable": ["SpeakerTest.java"],
+  "readOnly": ["Speaker.java"],
   "reference": "junit"
 }

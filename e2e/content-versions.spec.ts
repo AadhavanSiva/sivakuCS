@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { examCatalog } from "../lib/content/catalog";
 import { CONTENT_ROOT, loadExam, questionDirs, variantDirs } from "../lib/content/load";
 import { benchmarkVersion, difficultyOf, slotOf, sortVersions, variantOf } from "../lib/content/variant";
 
@@ -45,6 +46,28 @@ test("a slot with all seven versions: the exam serves medium-1, verify sees all 
     expect(names(variantDirs(join(exam, "slot-01")))).toEqual(sortVersions(LADDER));
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a draft exam is for development only: off the exam list in production, and its pages 404", async () => {
+  const exams = ["midterm-3", "midterm-4", "samples"].map((name) => loadExam(join(CONTENT_ROOT, "cs180", name)));
+  expect(exams[1].meta.draft).toBe(true);
+  const listed = (includeSamples: boolean) => examCatalog(exams, { includeSamples }).flatMap((c) => c.sections.flatMap((s) => s.exams.map((e) => e.id)));
+  expect(listed(false)).toEqual(["cs180/midterm-3"]);
+  expect(listed(true)).toEqual(["cs180/midterm-3", "cs180/midterm-4", "cs180/samples"]);
+
+  // getOpenExam (the exam and results pages): undefined for a draft in production only.
+  const { getOpenExam } = await import("../lib/content");
+  const env = process.env as Record<string, string | undefined>;
+  const before = env.NODE_ENV;
+  try {
+    env.NODE_ENV = "production";
+    expect(getOpenExam("cs180/midterm-4")).toBeUndefined();
+    expect(getOpenExam("cs180/midterm-3")?.id).toBe("cs180/midterm-3");
+    env.NODE_ENV = "development";
+    expect(getOpenExam("cs180/midterm-4")?.id).toBe("cs180/midterm-4");
+  } finally {
+    env.NODE_ENV = before;
   }
 });
 

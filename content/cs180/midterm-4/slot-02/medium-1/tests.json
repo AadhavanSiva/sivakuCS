@@ -1,12 +1,13 @@
 {
   "kind": "junit",
-  "testClass": "BarrelTest",
+  "testClass": "SpeakerTest",
   "timeLimitMs": 10000,
+  "keepTests": ["startsAtTwenty", "audibleOverAQuietRoom", "notAudibleAtTheSameLevel", "louderStopsAtForty", "acceptsTheLimits"],
   "cases": [
-    { "name": "Sample: your tests pass on a correct AgentBarrel", "points": 0, "sample": true, "implementation": "correct", "expect": "pass" },
-    { "name": "Case 1: your tests pass on a correct AgentBarrel", "points": 1, "implementation": "correct", "expect": "pass" },
-    { "name": "Case 2: flaw caught", "points": 5, "implementation": "limit", "expect": "catch" },
-    { "name": "Case 3: flaw caught", "points": 5, "implementation": "low", "expect": "catch" },
-    { "name": "Case 4: flaw caught", "points": 5, "implementation": "overflow", "expect": "catch" }
+    { "name": "Sample: your tests pass on a correct SmartSpeaker", "points": 0, "sample": true, "implementation": "correct", "expect": "pass" },
+    { "name": "Case 1: your tests pass on a correct SmartSpeaker", "points": 1, "implementation": "correct", "expect": "pass" },
+    { "name": "Case 2: bug caught", "points": 5, "implementation": "same-level", "expect": "catch" },
+    { "name": "Case 3: bug caught", "points": 5, "implementation": "past-forty", "expect": "catch" },
+    { "name": "Case 4: bug caught", "points": 5, "implementation": "limits", "expect": "catch" }
   ]
 }
