@@ -179,4 +179,6 @@ export type GradeResult = {
   /** Points earned; 0 if the code does not compile. */
   score: number;
   maxScore: number;
+  /** Something about the grading itself the student should know: Java had to be restarted after a time-out, or could not be. */
+  notice?: string;
 };

@@ -3,7 +3,9 @@
 import { expect, test } from "@playwright/test";
 import { getExam } from "../lib/content";
 import type { Exam } from "../lib/content/types";
+import { examReadiness, servedBefore } from "../lib/db/progress";
 import {
+  DIFFICULTY_WEIGHT,
   type AttemptRecord,
   type QuestionRecord,
   type SlotResult,
@@ -224,4 +226,78 @@ test("the fastest gain is the slot with the most recoverable points", () => {
   expect(fastestGain(readiness(MT1, sitting(Array(10).fill(1), { isNew: true, timed: true, ageDays: 0 })))).toBeNull();
   // With no data every slot is at half: the biggest slot.
   expect(fastestGain(readiness(MT1, []))!.key).toBe("slot-10");
+});
+
+// ---- Exam specs section 11: the difficulty factor (Midterm 4's ladder) -------------
+
+/** Midterm 4's points by slot. */
+const MT4: SlotSpec[] = [16, 16, 14, 18, 18, 18].map((points, i) => ({ key: `slot-${i + 1}`, points }));
+
+test("section 11: the weight has a difficulty factor: easy 0.5, medium 1.0, hard 0.75; none is medium", () => {
+  const today = { isNew: true, timed: true, ageDays: 0 };
+  expect(resultWeight({ ...today, difficulty: "easy" })).toBe(0.5);
+  expect(resultWeight({ ...today, difficulty: "medium" })).toBe(1);
+  expect(resultWeight({ ...today, difficulty: "hard" })).toBe(0.75);
+  expect(resultWeight(today)).toBe(1);
+  expect(DIFFICULTY_WEIGHT).toEqual({ easy: 0.5, medium: 1, hard: 0.75 });
+});
+
+test("section 11 worked example: one fresh timed exam of all-medium questions makes the meter its score", () => {
+  const fractions = [1, 0.75, 0.5, 1, 0.5, 0.25];
+  const r = readiness(MT4, sitting(fractions, { isNew: true, timed: true, ageDays: 0, difficulty: "medium" }));
+  const score = MT4.reduce((sum, s, i) => sum + s.points * fractions[i], 0);
+  expect(r.expected).toBeCloseTo(score, 10);
+  expect(displayPercent(r)).toBe(Math.round(score));
+});
+
+test("section 11 worked example: an easy result of f = 1 in place of a medium moves that slot's estimate less than a medium f = 1 would", () => {
+  // Yesterday: all medium at half marks. Today, a second fresh exam, full marks on slot 1: easy, or medium.
+  const before = sitting([0.5, 0.5, 0.5, 0.5, 0.5, 0.5], { isNew: true, timed: true, ageDays: 1, difficulty: "medium" });
+  const today = (difficulty: "easy" | "medium") => sitting([1, 0.5, 0.5, 0.5, 0.5, 0.5], { isNew: true, timed: true, ageDays: 0, difficulty: "medium" })
+    .map((r, i) => (i === 0 ? { ...r, difficulty } : r));
+  const start = readiness(MT4, before).slots[0].e;
+  const withEasy = readiness(MT4, [...before, ...today("easy")]).slots[0].e;
+  const withMedium = readiness(MT4, [...before, ...today("medium")]).slots[0].e;
+  expect(start).toBe(0.5);
+  expect(withEasy).toBeGreaterThan(start);
+  expect(withEasy - start).toBeLessThan(withMedium - start);
+  // w_yesterday = 0.5^(1/14) ≈ 0.952: easy gives (0.952·0.5 + 0.5·1) / 1.452, medium (0.952·0.5 + 1) / 1.952.
+  const w = 0.5 ** (1 / 14);
+  expect(withEasy).toBeCloseTo((w * 0.5 + 0.5) / (w + 0.5), 10);
+  expect(withMedium).toBeCloseTo((w * 0.5 + 1) / (w + 1), 10);
+});
+
+test("versions: an attempt open 2 minutes served only the questions its version had", () => {
+  const m1: AttemptRecord = { id: "a1", startedAt: NOW - 2 * DAY, submittedAt: NOW - 2 * DAY + 30 * 60_000, timed: true, questionIds: ["x/slot-01/medium-1"] };
+  expect(servedIn(m1, "x/slot-01/medium-1", [])).toBe(true);
+  expect(servedIn(m1, "x/slot-01/medium-2", [])).toBe(false);
+  // Without the list (one version per slot), it served every question, as before.
+  expect(servedIn({ ...m1, questionIds: undefined }, "x/slot-01/medium-2", [])).toBe(true);
+});
+
+test("Midterm 4: every version feeds the one meter, and new is per question version", () => {
+  const family = getExam("cs180/midterm-4")!;
+  const medium1 = getExam("cs180/midterm-4/medium-1")!;
+  expect(family.versions?.map((v) => v.label)).toEqual(["Easy", "Medium 1", "Medium 2", "Medium 3", "Medium 4", "Hard 1", "Hard 2"]);
+  expect(medium1.version).toMatchObject({ family: "cs180/midterm-4", name: "medium-1", difficulty: "medium" });
+  // Two attempts at Medium 1: full marks, then a repeat at half marks.
+  const attempts = [
+    { id: "b1", examId: medium1.id, startedAt: NOW - 3 * DAY, submittedAt: NOW - 3 * DAY + 50 * 60_000, timed: true },
+    { id: "b2", examId: medium1.id, startedAt: NOW - DAY, submittedAt: NOW - DAY + 50 * 60_000, timed: true },
+  ];
+  const records: QuestionRecord[] = attempts.flatMap((a, n) =>
+    medium1.questions.map((q) => ({ attemptId: a.id, questionId: q.id, points: n === 0 ? q.meta.points : q.meta.points / 2, maxPoints: q.meta.points, active: true })),
+  );
+  const history = { attempts, records };
+  const r = examReadiness(family, history, NOW);
+  // Slot 1: w 0.5^(3/14) first try at f = 1, 0.5 · 0.5^(1/14) repeat at f = 0.5.
+  const w1 = 0.5 ** (3 / 14);
+  const w2 = 0.5 * 0.5 ** (1 / 14);
+  expect(r.slots[0].e).toBeCloseTo((w1 + w2 * 0.5) / (w1 + w2), 10);
+  expect(r.slots[0].results.map((x) => x.isNew)).toEqual([true, false]);
+  // A version's meter is its exam's.
+  expect(examReadiness(medium1, history, NOW).expected).toBeCloseTo(r.expected, 10);
+  // With only Medium 1 complete, its questions are all there is to serve.
+  expect(servedBefore(family, history)).toBe(true);
+  expect(servedBefore(family, { attempts: [], records: [] })).toBe(false);
 });

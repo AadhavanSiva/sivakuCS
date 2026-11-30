@@ -17,6 +17,7 @@ declare global {
     sivakuJava?: {
       paths: SandboxPaths;
       call: (method: SandboxMethod, args: string[], options?: { timeoutMs?: number }) => Promise<string | null>;
+      retry: () => void;
     };
   }
 }
@@ -32,7 +33,7 @@ export function GradeLab({ questions }: { questions: Question[] }) {
   useEffect(() => {
     preloadJava();
     window.sivakuGrade = (q, f) => gradeQuestion(getJava(), q, f);
-    window.sivakuJava = { paths: getJava().paths, call: (method, args, options) => getJava().call(method, args, options) };
+    window.sivakuJava = { paths: getJava().paths, call: (method, args, options) => getJava().call(method, args, options), retry: () => getJava().retry() };
     return () => {
       delete window.sivakuGrade;
       delete window.sivakuJava;

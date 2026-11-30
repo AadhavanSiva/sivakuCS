@@ -24,6 +24,11 @@ export function Testcases({ result }: { result: GradeResult }) {
           {result.compileOutput}
         </pre>
       )}
+      {result.notice && (
+        <p data-testid="testcases-notice" role="status" className="rounded border border-amber-500/50 bg-black/20 p-2 text-[12px] text-amber-300">
+          {result.notice}
+        </p>
+      )}
       <ul className="flex flex-col divide-y divide-neutral-500/20 rounded border border-neutral-500/30">
         {result.cases.map((testCase) => (
           <CaseRow key={testCase.name} testCase={testCase} />

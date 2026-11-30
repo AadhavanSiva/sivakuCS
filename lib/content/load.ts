@@ -12,8 +12,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import type { JavaFiles } from "../java/programs";
 import type { Question, QuestionMeta, TestsFile } from "../grading/types";
-import type { Exam, ExamMeta } from "./types";
-import { VERSION_NAME, benchmarkVersion, sortVersions } from "./variant";
+import type { Exam, ExamMeta, ExamVersion } from "./types";
+import { BENCHMARK_VERSION, LADDER_VERSIONS, VERSION_NAME, benchmarkVersion, difficultyOfName, sortVersions, versionLabel } from "./variant";
 
 export type { Exam, ExamMeta };
 
@@ -133,6 +133,44 @@ export function loadExam(dir: string, root = CONTENT_ROOT): Exam {
     reference: readFileSync(join(dir, "reference.md"), "utf8"),
     questions: questionDirs(dir).map((q) => loadQuestion(q, root)),
   };
+}
+
+/** Whether an exam is offered as whole-exam versions: some slot's versions are on the ladder (easy-1, medium-1...). */
+export function isLadderExam(examDir: string): boolean {
+  return subdirs(examDir, /^slot-\d{2}$/).some((slot) => subdirs(join(examDir, slot), VERSION_NAME).some((v) => difficultyOfName(v) !== null));
+}
+
+/**
+ * A ladder exam with its versions: the exam itself (the benchmark's
+ * questions, with the list of versions), then one exam per complete version
+ * (every slot has it), with that version of every slot. An incomplete
+ * version is listed as not available and has no exam, so it can't be opened.
+ * Any other exam comes back alone, as loadExam reads it.
+ */
+export function loadExamVersions(dir: string, root = CONTENT_ROOT): Exam[] {
+  const exam = loadExam(dir, root);
+  if (!isLadderExam(dir)) return [exam];
+  const slots = subdirs(dir, /^slot-\d{2}$/).map((slot) => join(dir, slot));
+  const versions: ExamVersion[] = LADDER_VERSIONS.map((name) => ({
+    name,
+    label: versionLabel(name),
+    difficulty: difficultyOfName(name)!,
+    benchmark: name === BENCHMARK_VERSION,
+    available: slots.length > 0 && slots.every((slot) => existsSync(join(slot, name, "meta.json"))),
+    id: `${exam.id}/${name}`,
+  }));
+  const versionExams = versions
+    .filter((v) => v.available)
+    .map(
+      (v): Exam => ({
+        ...exam,
+        id: v.id,
+        meta: { ...exam.meta, title: `${exam.meta.title} · ${v.label}` },
+        questions: slots.map((slot) => loadQuestion(join(slot, v.name), root)),
+        version: { family: exam.id, name: v.name, label: v.label, difficulty: v.difficulty },
+      }),
+    );
+  return [{ ...exam, versions }, ...versionExams];
 }
 
 /** The reference solution's editable files. Never sent to the browser. */

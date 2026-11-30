@@ -6,6 +6,7 @@ import type { ProgressCardData } from "@/lib/db/progress";
 import { type GoalState, goalState } from "@/lib/stats/readiness";
 import { Confetti } from "./Confetti";
 import { ReadinessMeter } from "./ReadinessMeter";
+import { difficultyLabel } from "@/lib/content/variant";
 
 const PRESETS = [70, 80, 90];
 const pointsWord = (n: number) => `${n} point${n === 1 ? "" : "s"}`;
@@ -244,7 +245,8 @@ function SlotBreakdown({ card }: { card: ProgressCardData }) {
       <div className="border-t border-[#3c3c3c] px-4 py-3 text-xs text-neutral-400">
         <p className="mb-3 leading-relaxed">
           Each question&apos;s estimate is the weighted average of your results on it from submitted attempts in the last 30
-          days: a first try counts 1, a repeat 0.5, untimed × 0.8, halving every 14 days. A question with no results counts
+          days: a first try counts 1, a repeat 0.5, untimed × 0.8, halving every 14 days.
+          {card.ladder && " Every version counts: an easy question × 0.5, a hard one × 0.75."} A question with no results counts
           as 50%. The expected score adds up points × estimate.
         </p>
         <ul className="flex flex-col divide-y divide-[#3c3c3c]">
@@ -266,7 +268,8 @@ function SlotBreakdown({ card }: { card: ProgressCardData }) {
                 <ul className="flex flex-col gap-0.5 text-[11px] text-neutral-500">
                   {s.results.map((r, i) => (
                     <li key={i} data-testid="slot-result" className="tabular-nums">
-                      {r.percent}% · {r.timed ? "timed" : "untimed"} · {r.isNew ? "first try" : "repeat"} · {ago(r.ageDays)} · weight{" "}
+                      {r.percent}% · {r.difficulty && <span data-testid="slot-result-difficulty">{difficultyLabel(r.difficulty)} · </span>}
+                      {r.timed ? "timed" : "untimed"} · {r.isNew ? "first try" : "repeat"} · {ago(r.ageDays)} · weight{" "}
                       {r.weight.toFixed(2)}
                     </li>
                   ))}

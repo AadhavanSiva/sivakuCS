@@ -77,6 +77,9 @@ class JvmPool {
 
 type Problems = string[];
 
+/** The most chips (exam.json topics) an exam card shows. */
+const MAX_EXAM_CHIPS = 7;
+
 function checkExam(dir: string, meta: ExamMeta, questions: Question[], problems: Problems) {
   const questionPoints = questions.map((q) => q.meta.points);
   if (typeof meta.title !== "string" || !meta.title) problems.push("exam.json: needs a title");
@@ -85,6 +88,7 @@ function checkExam(dir: string, meta: ExamMeta, questions: Question[], problems:
   // The exam's chips: from lib/content/topics.ts, and each one tagged on at least one of its questions.
   if (meta.topics !== undefined) {
     if (!Array.isArray(meta.topics)) problems.push("exam.json: topics must be a list");
+    else if (meta.topics.length > MAX_EXAM_CHIPS) problems.push(`exam.json: at most ${MAX_EXAM_CHIPS} topics (chips on the exam list), not ${meta.topics.length}`);
     const tagged = new Set(questions.flatMap((q) => q.meta.topics ?? []));
     for (const topic of Array.isArray(meta.topics) ? meta.topics : []) {
       if (!isTopic(topic)) problems.push(`exam.json: "${topic}" is not a topic in lib/content/topics.ts`);

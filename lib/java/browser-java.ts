@@ -1,8 +1,8 @@
 // The JVM in the student's browser: CheerpJ in a Web Worker
 // (public/cheerpj/sandbox-worker.js). A call that runs too long, or that
 // the student stops, is ended by terminating the worker; a fresh one
-// starts at once. Its files live in IndexedDB, so compiled classes
-// survive the restart.
+// starts a few seconds later (RESTART_DELAY_MS). Its files live in
+// IndexedDB, so compiled classes survive the restart.
 //
 // Starting can stall (a download that never finishes, a network that
 // drops): if the JVM is not ready within startTimeoutMs, the worker is
@@ -39,6 +39,15 @@ export const DEFAULT_START_TIMEOUT_MS = 20_000;
 const AUTOMATIC_ATTEMPTS = 3;
 /** The newest attempt then gets this many more start timeouts (60 s) to finish. */
 const LAST_WINDOW = 3;
+/**
+ * After a call is ended (a time-out or Stop), the new JVM starts this long
+ * after the old worker is terminated. A dedicated worker shares the page's
+ * process and memory: a loop that fills the heap leaves it nearly full, and
+ * a fresh JVM started before the old worker's memory is released crashes
+ * the whole tab. Measured with a heap-filling loop stopped at 5 s: 1.5 s
+ * crashed the tab; 3, 5 and 8 s recovered on every try.
+ */
+export const RESTART_DELAY_MS = 4_000;
 
 export type JavaStatus = "starting" | "ready" | "compiling" | "running" | "failed";
 
@@ -90,6 +99,8 @@ export class BrowserJava implements JavaBackend {
   private readonly phases = new Map<Worker, string>();
   /** The last attempt has been started and is in its final window. */
   private lastWindow = false;
+  /** Waiting RESTART_DELAY_MS for the old worker's memory to be released; calls wait too. */
+  private freeing?: ReturnType<typeof setTimeout>;
 
   constructor(events: BrowserJavaEvents = {}, options: { startTimeoutMs?: number } = {}) {
     this.events = events;
@@ -98,7 +109,7 @@ export class BrowserJava implements JavaBackend {
 
   /** Starts the JVM if it is not running or starting. */
   start(): void {
-    if (this.worker || this.attempts.length > 0 || this.failed) return;
+    if (this.worker || this.attempts.length > 0 || this.failed || this.freeing) return;
     this.startedAt = performance.now();
     this.ready = false;
     this.events.onStatus?.("starting");
@@ -191,7 +202,7 @@ export class BrowserJava implements JavaBackend {
     this.rejectAll(() => new Error(`Java could not start: ${message}`));
   }
 
-  /** After start-up failed: try again. */
+  /** After start-up failed (a first start, or a restart after a time-out): try again. */
   retry(): void {
     if (!this.failed) return;
     this.failed = false;
@@ -229,6 +240,8 @@ export class BrowserJava implements JavaBackend {
 
   dispose(): void {
     clearTimeout(this.startTimer);
+    clearTimeout(this.freeing);
+    this.freeing = undefined;
     this.worker?.terminate();
     this.worker = null;
     for (const w of this.attempts) w.terminate();
@@ -241,7 +254,13 @@ export class BrowserJava implements JavaBackend {
     this.worker?.terminate();
     this.worker = null;
     this.rejectAll(errorFor);
-    this.start();
+    this.ready = false;
+    this.events.onStatus?.("starting");
+    clearTimeout(this.freeing);
+    this.freeing = setTimeout(() => {
+      this.freeing = undefined;
+      this.start();
+    }, RESTART_DELAY_MS);
   }
 
   private rejectAll(errorFor: (id: number) => Error): void {

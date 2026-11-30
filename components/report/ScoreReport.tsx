@@ -21,6 +21,7 @@ import {
   sampleFailureLabel,
 } from "@/lib/report/report";
 import { PaceChart } from "./PaceChart";
+import { type Difficulty, difficultyLabel } from "@/lib/content/variant";
 
 export type CodeView = { files: Record<string, string>; fromThisAttempt: boolean; submittedAt: number };
 
@@ -350,6 +351,13 @@ function Quiet({ children }: { children: React.ReactNode }) {
   return <span className="text-base font-normal text-neutral-400">{children}</span>;
 }
 
+/** A difficulty label on the dark report: the word, with colour as a second cue only. */
+export const DARK_DIFFICULTY: Record<Difficulty, string> = {
+  easy: "border-emerald-600/60 text-emerald-300",
+  medium: "border-[#4a4a4a] text-neutral-300",
+  hard: "border-amber-500/60 text-amber-300",
+};
+
 const CHIP = "rounded border px-2 py-0.5 text-xs";
 const chip = (on: boolean) =>
   `${CHIP} ${on ? "border-emerald-600 bg-emerald-600/20 text-neutral-100" : "border-[#4a4a4a] text-neutral-300 hover:bg-[#2d2d2d]"}`;
@@ -460,6 +468,11 @@ function QuestionRow(props: { q: ReportQuestion; testid: string; id: string; ope
             {q.repeat === false && (
               <span data-testid="question-new" data-meta className="whitespace-nowrap rounded bg-emerald-600/20 px-1.5 py-px text-[11px] font-medium text-emerald-300">
                 New
+              </span>
+            )}
+            {q.difficulty && (
+              <span data-testid="question-difficulty" data-meta data-difficulty={q.difficulty} className={`whitespace-nowrap rounded border px-1.5 py-px text-[11px] font-medium ${DARK_DIFFICULTY[q.difficulty]}`}>
+                {difficultyLabel(q.difficulty)}
               </span>
             )}
             {q.topics.length > 0 && (

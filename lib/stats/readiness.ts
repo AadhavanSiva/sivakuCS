@@ -9,8 +9,12 @@
 // had activity in it (active time > 0, a Run, or a Test), or the attempt
 // stayed open at least 2 minutes (started_at to its last activity or
 // submission). Otherwise it doesn't make later results repeats. See servedIn.
+//
+// And from exam specs section 11 (Midterm 4's difficulty ladder): a result's
+// weight has a difficulty factor d (DIFFICULTY_WEIGHT), and all of a ladder
+// exam's versions feed its one meter.
 
-import { slotOf } from "../content/variant";
+import { type Difficulty, slotOf } from "../content/variant";
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -30,6 +34,14 @@ export const CONFIDENT_AVG_W = 1.5;
 export const CLOSE_POINTS = 5;
 /** 3.7, as refined in review: an attempt open at least this long served all its questions. */
 export const SERVED_OPEN_MS = 2 * 60_000;
+/**
+ * Exam specs section 11 (amends 3.2): the difficulty factor d in a result's
+ * weight. Easy results count half, since passing them overstates readiness;
+ * hard ones a bit less, since missing them understates it. A first guess, to
+ * recalibrate once there's real data. A question with no difficulty
+ * (Midterms 1 to 3) is medium, d = 1, so those meters don't change.
+ */
+export const DIFFICULTY_WEIGHT: Record<Difficulty, number> = { easy: 0.5, medium: 1.0, hard: 0.75 };
 
 /** One slot of the exam: its questions' position in it and its points. */
 export type SlotSpec = { key: string; points: number };
@@ -42,6 +54,8 @@ export type SlotResult = {
   /** The student had never been served this variant before this attempt (3.7). */
   isNew: boolean;
   timed: boolean;
+  /** The question's difficulty; none is medium (section 11). */
+  difficulty?: Difficulty;
   /** Whole days since the attempt was submitted. */
   ageDays: number;
   /** For showing the results behind an estimate. */
@@ -77,9 +91,10 @@ export type Readiness = {
   slots: SlotEstimate[];
 };
 
-/** 3.2: w = (new ? 1.0 : 0.5) × (timed ? 1.0 : 0.8) × 0.5^(age / 14). */
-export function resultWeight(r: Pick<SlotResult, "isNew" | "timed" | "ageDays">): number {
-  return (r.isNew ? 1 : REPEAT_WEIGHT) * (r.timed ? 1 : UNTIMED_WEIGHT) * 0.5 ** (r.ageDays / HALF_LIFE_DAYS);
+/** 3.2 with section 11's difficulty factor: w = (new ? 1.0 : 0.5) × (timed ? 1.0 : 0.8) × d × 0.5^(age / 14). */
+export function resultWeight(r: Pick<SlotResult, "isNew" | "timed" | "ageDays" | "difficulty">): number {
+  const d = DIFFICULTY_WEIGHT[r.difficulty ?? "medium"];
+  return (r.isNew ? 1 : REPEAT_WEIGHT) * (r.timed ? 1 : UNTIMED_WEIGHT) * d * 0.5 ** (r.ageDays / HALF_LIFE_DAYS);
 }
 
 /** 3.3 and 3.4, over the exam's slots in order. Results for other slots are ignored. */
@@ -113,7 +128,16 @@ export type AttemptRecord = {
   timed: boolean;
   /** When a result in it was last saved (a Test or Submit); null with none. */
   lastActivityAt?: number | null;
+  /**
+   * The questions its exam had (a version of a ladder exam has only that
+   * version's): an attempt open 2 minutes served these, not every question.
+   * Left out, any question (one version per slot, as on Midterms 1 to 3).
+   */
+  questionIds?: string[];
 };
+
+/** A question as the meter needs it: its id and, on a ladder exam, its difficulty. */
+export type QuestionRef = { id: string; difficulty?: Difficulty };
 export type QuestionRecord = {
   attemptId: string;
   questionId: string;
@@ -139,6 +163,7 @@ export type QuestionRecord = {
  */
 export function servedIn(attempt: AttemptRecord, questionId: string, records: QuestionRecord[]): boolean {
   if (records.some((r) => r.attemptId === attempt.id && r.questionId === questionId && r.active)) return true;
+  if (attempt.questionIds && !attempt.questionIds.includes(questionId)) return false;
   const last = Math.max(attempt.submittedAt ?? -Infinity, attempt.lastActivityAt ?? -Infinity);
   return last - attempt.startedAt >= SERVED_OPEN_MS;
 }
@@ -149,26 +174,44 @@ export function servedIn(attempt: AttemptRecord, questionId: string, records: Qu
  * out counts; one never submitted does not), with 0 for a question that
  * has no result in it.
  *
- * New (3.7) is per variant, per student, forever: a result is a repeat if
- * any earlier attempt at the exam, submitted or not, served that question
- * (servedIn). With one variant per slot (variant a), every attempt at the
- * exam offers all of its questions. When fresh exams serve other variants,
- * this must also check which variant each earlier attempt served.
+ * New (3.7) is per question version, per student, forever: a result is a
+ * repeat if any earlier attempt at the exam (any of its versions), submitted
+ * or not, served that question (servedIn, which counts only the questions
+ * an attempt had).
+ *
+ * `questions` are the questions each attempt had: the same list for every
+ * attempt on an exam with one version, or per attempt for a ladder exam's
+ * versions (each with its difficulty, for the weight).
  *
  * `records` holds every attempt's results, submitted or not, for servedIn;
  * only submitted attempts' results are scored.
  */
-export function examResults(questionIds: string[], attempts: AttemptRecord[], records: QuestionRecord[], now: number): SlotResult[] {
+export function examResults<A extends AttemptRecord>(
+  questions: (string | QuestionRef)[] | ((attempt: A) => (string | QuestionRef)[]),
+  attempts: A[],
+  records: QuestionRecord[],
+  now: number,
+): SlotResult[] {
   const results: SlotResult[] = [];
   for (const attempt of attempts) {
     if (attempt.submittedAt === null || now - attempt.submittedAt > WINDOW_DAYS * DAY_MS) continue;
     const earlier = attempts.filter((other) => other.id !== attempt.id && other.startedAt < attempt.startedAt);
     const ageDays = Math.max(0, Math.floor((now - attempt.submittedAt) / DAY_MS));
-    for (const questionId of questionIds) {
+    const list = typeof questions === "function" ? questions(attempt) : questions;
+    for (const question of list) {
+      const { id: questionId, difficulty } = typeof question === "string" ? { id: question, difficulty: undefined } : question;
       const record = records.find((r) => r.attemptId === attempt.id && r.questionId === questionId);
       const f = record && record.maxPoints > 0 ? Math.min(Math.max(record.points / record.maxPoints, 0), 1) : 0;
       const isNew = !earlier.some((other) => servedIn(other, questionId, records));
-      results.push({ slot: slotOf(questionId), f, isNew, timed: attempt.timed, ageDays, attemptId: attempt.id });
+      results.push({
+        slot: slotOf(questionId),
+        f,
+        isNew,
+        timed: attempt.timed,
+        ...(difficulty ? { difficulty } : {}),
+        ageDays,
+        attemptId: attempt.id,
+      });
     }
   }
   return results;
@@ -179,8 +222,9 @@ export function examResults(questionIds: string[], attempts: AttemptRecord[], re
 /**
  * How many more timed attempts, taken today, would bring avgW to 1.5. Each
  * adds its weight to every slot: 1.0 for a first try at the exam, then 0.5,
- * since with one variant per slot every later attempt is a repeat. 0 when
- * the estimate is no longer early.
+ * once every question has been served (on a ladder exam, every version's).
+ * Counted as medium (d = 1): the benchmark. 0 when the estimate is no longer
+ * early.
  */
 export function attemptsToFirmUp(avgW: number, servedBefore: boolean): number {
   let w = avgW;

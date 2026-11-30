@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { marked } from "marked";
 import { parseReferenceSheet } from "../lib/autocomplete/reference-api";
-import { examDirs, loadExam } from "../lib/content/load";
+import { examDirs, loadExamVersions } from "../lib/content/load";
 import type { Exam } from "../lib/content/types";
 
 // Markdown becomes HTML here, once, rather than in every student's
@@ -16,8 +16,8 @@ import type { Exam } from "../lib/content/types";
 // trusted.
 const html = (markdown: string) => marked.parse(markdown, { async: false, gfm: true });
 
-const exams: Exam[] = examDirs().map((dir) => {
-  const exam = loadExam(dir);
+// A ladder exam (Midterm 4) comes with one exam per complete version.
+const exams: Exam[] = examDirs().flatMap((dir) => loadExamVersions(dir)).map((exam) => {
   return {
     ...exam,
     referenceHtml: html(exam.reference),

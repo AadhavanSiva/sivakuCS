@@ -8,9 +8,9 @@ import { getOpenExam, listExams } from "@/lib/content";
 type Params = { course: string; exam: string };
 
 export function generateStaticParams(): Params[] {
-  // Drafts are left out in production.
+  // Drafts are left out in production; a ladder exam has results only per version.
   return listExams()
-    .filter((exam) => getOpenExam(exam.id))
+    .filter((exam) => getOpenExam(exam.id) && !exam.version && !exam.versions)
     .map((exam) => {
       const [course, name] = exam.id.split("/");
       return { course, exam: name };
@@ -36,7 +36,8 @@ async function ExamResults({ params }: { params: Promise<Params> }) {
   const { course, exam } = await params;
   // A draft (unreleased) exam 404s in production.
   const found = getOpenExam(`${course}/${exam}`);
-  if (!found) notFound();
+  // A ladder exam's results are per version: /exams/<course>/<exam>/<version>/results.
+  if (!found || found.versions) notFound();
   const userId = await currentUserId();
   if (!userId) redirect("/");
   return <Results exam={found} userId={userId} />;

@@ -61,3 +61,27 @@ export function benchmarkVersion(names: string[]): string | undefined {
   const sorted = sortVersions(names);
   return sorted.find((name) => difficultyOfName(name) === "medium") ?? sorted[0];
 }
+
+// ---- Whole-exam versions (Midterm 4 on) ----------------------------------
+// A ladder exam is offered as whole-exam versions: version "medium-2" is
+// every slot's medium-2 question. Students pick one on the exam's version
+// page; each version is its own exam (lib/content/load.ts loadExamVersions).
+
+/** The ladder's seven versions, in the version page's order: easy-1, medium-1..4, hard-1..2. */
+export const LADDER_VERSIONS: readonly string[] = DIFFICULTIES.flatMap((d) =>
+  Array.from({ length: LADDER[d] }, (_, i) => `${d}-${i + 1}`),
+);
+
+/** The benchmark version (design: the practice test's closest sibling). */
+export const BENCHMARK_VERSION = "medium-1";
+
+/** "easy-1" → "Easy" (there is one), "medium-2" → "Medium 2", "hard-1" → "Hard 1". */
+export function versionLabel(name: string): string {
+  const d = difficultyOfName(name);
+  if (!d) return name;
+  const word = `${d[0].toUpperCase()}${d.slice(1)}`;
+  return LADDER[d] === 1 ? word : `${word} ${name.slice(d.length + 1)}`;
+}
+
+/** A difficulty as students see it: "Easy", "Medium", "Hard". */
+export const difficultyLabel = (d: Difficulty) => `${d[0].toUpperCase()}${d.slice(1)}`;

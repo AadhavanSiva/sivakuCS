@@ -54,6 +54,12 @@ export type CallOptions = {
 export interface JavaBackend {
   readonly paths: SandboxPaths;
   call(method: SandboxMethod, args: string[], options?: CallOptions): Promise<string | null>;
+  /**
+   * Starts the JVM again after starting it failed (the browser's restart
+   * after a time-out can stall). Grading calls it once when Java does not
+   * come back after a time-out; without it, the next call is the retry.
+   */
+  retry?(): void;
 }
 
 export class JavaTimeoutError extends Error {

@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { Exam } from "../lib/content/types";
-import type { JavaBackend } from "../lib/java/backend";
+import { type JavaBackend, JavaStoppedError, JavaTimeoutError } from "../lib/java/backend";
 
 /** The signed-in test student the tests start as (e2e/auth.setup.ts). */
 export const STUDENT_STATE = "e2e/.auth/student.json";
@@ -38,8 +38,23 @@ export async function inBrowser(page: Page): Promise<JavaBackend> {
   const paths = await page.evaluate(() => window.sivakuJava!.paths);
   return {
     paths,
-    call: (method, args, options) =>
-      page.evaluate(([m, a, t]) => window.sivakuJava!.call(m, a, { timeoutMs: t }), [method, args, options?.timeoutMs] as const),
+    // Errors keep their kind across page.evaluate, as the grader tells a time-out from a failure.
+    call: async (method, args, options) => {
+      const outcome = await page.evaluate(
+        ([m, a, t]) =>
+          window.sivakuJava!.call(m, a, { timeoutMs: t }).then(
+            (value) => ({ value }),
+            (e: Error) => ({ error: { name: e.name, message: e.message, ...("timeoutMs" in e ? { timeoutMs: e.timeoutMs as number } : {}) } }),
+          ),
+        [method, args, options?.timeoutMs] as const,
+      );
+      if (!("error" in outcome)) return outcome.value;
+      const { name, message, timeoutMs } = outcome.error;
+      if (name === "JavaTimeoutError") throw new JavaTimeoutError(timeoutMs ?? 0);
+      if (name === "JavaStoppedError") throw new JavaStoppedError();
+      throw new Error(message);
+    },
+    retry: () => void page.evaluate(() => window.sivakuJava!.retry()),
   };
 }
 

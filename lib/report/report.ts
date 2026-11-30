@@ -3,7 +3,7 @@
 // submission has not reached the account yet, from this browser.
 import type { AttemptState } from "../attempt-storage";
 import type { Exam } from "../content/types";
-import { variantOf } from "../content/variant";
+import { type Difficulty, variantOf } from "../content/variant";
 import type { AttemptDetail } from "../db/attempts";
 import type { GradeResult } from "../grading/types";
 import { paceOf } from "./pace";
@@ -15,6 +15,8 @@ export type ReportQuestion = {
   title: string;
   maxPoints: number;
   topics: string[];
+  /** On a ladder exam (Midterm 4 on): the question's difficulty, shown as a label. */
+  difficulty?: Difficulty;
   /** null when the question was never tested or submitted in this attempt. */
   result: GradeResult | null;
   /** null when no time was recorded (attempts from before V2). */
@@ -88,6 +90,7 @@ export function reportFromAccount(exam: Exam | undefined, detail: AttemptDetail)
         title: question?.meta.title ?? id,
         maxPoints: question?.meta.points ?? stored?.maxPoints ?? 0,
         topics: question?.meta.topics ?? [],
+        ...(question?.meta.difficulty ? { difficulty: question.meta.difficulty } : {}),
         result: stored ? storedResult(stored, exam) : null,
         activeMs: stored?.stats?.activeMs ?? null,
         runs: stored?.stats?.runs ?? null,
@@ -124,6 +127,7 @@ export function reportFromBrowser(exam: Exam, attempt: AttemptState): ReportData
         title: q.meta.title,
         maxPoints: q.meta.points,
         topics: q.meta.topics ?? [],
+        ...(q.meta.difficulty ? { difficulty: q.meta.difficulty } : {}),
         result: submission.results[q.id] ?? null,
         activeMs: stats?.activeMs ?? null,
         runs: stats?.runs ?? null,

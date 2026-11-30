@@ -63,7 +63,10 @@ export async function gradeQuestion(
   if (!compile.ok) {
     return result(failAll("Your code does not compile."), { compiled: false, compileOutput: compile.output, score: 0 });
   }
-  if (junit) return result(await gradeJunit(java, question));
+  if (junit) {
+    const { cases: junitCases, notice } = await gradeJunit(java, question);
+    return result(junitCases, notice ? { notice } : {});
+  }
 
   // Cases run in groups: first those against the given files, then, for
   // each alternate set a case names, the student's code compiled again
@@ -71,9 +74,14 @@ export async function gradeQuestion(
   // differently, to show the student's subclass calls super).
   const timeLimitMs = question.tests.timeLimitMs ?? DEFAULT_TIME_LIMIT_MS;
   const results: CaseResult[] = new Array(cases.length);
+  const restarts = new Restarts(java);
   const sets = [undefined, ...new Set(cases.map((c) => c.against).filter((s): s is string => Boolean(s)))];
   for (const set of sets) {
     const group = [...cases.entries()].filter(([, c]) => c.against === set);
+    if (restarts.down) {
+      for (const [i, c] of group) results[i] = caseResult(c, i, false, { reason: restarts.notRun() });
+      continue;
+    }
     if (set !== undefined) {
       const replaced = { ...filesToCompile(question, studentFiles), ...(question.alternates?.[set] ?? {}) };
       const again = await compileFiles(java, replaced);
@@ -93,6 +101,11 @@ export async function gradeQuestion(
     // server costs one wait rather than one per case.
     const silent = new Set<string>();
     for (const [i, testCase] of group) {
+      // After a time-out, the cases after it run on the fresh JVM, once it is back.
+      if (!(await restarts.ready())) {
+        results[i] = caseResult(testCase, i, false, { reason: restarts.notRun() });
+        continue;
+      }
       const blocked = testCase.needs?.find((need) => silent.has(need));
       if (blocked) {
         results[i] = caseResult(testCase, i, false, { reason: notRun(blocked) });
@@ -102,11 +115,75 @@ export async function gradeQuestion(
         results[i] = await runCase(java, question, testCase, i, classPath, timeLimitMs, runs, silent);
       } catch (error) {
         if (error instanceof JavaStoppedError) throw error;
+        restarts.noteTimeout(error, testCase.name);
         results[i] = caseResult(testCase, i, false, { reason: failureReason(error, timeLimitMs) });
       }
     }
   }
-  return result(results);
+  // A time-out in the last case: leave Java running for whatever comes next (Submit's next question).
+  await restarts.ready();
+  return result(results, restarts.notice ? { notice: restarts.notice } : {});
+}
+
+/**
+ * Restarting Java after a time-out (the browser terminates the worker and
+ * starts a new JVM; files on its disk survive, so the compiled classes are
+ * still there). Before the next case runs, Java must be back: if it isn't,
+ * it is started once more, and if that fails too, the remaining cases are
+ * not run, and the feedback says why.
+ */
+class Restarts {
+  /** The case whose time-out restarted Java, while its restart has not been checked. */
+  private pending: string | null = null;
+  /** Java did not come back after the time-out in this case, even on a second try. */
+  private failedAfter: string | null = null;
+  notice: string | undefined;
+
+  constructor(private readonly java: JavaBackend) {}
+
+  get down(): boolean {
+    return this.failedAfter !== null;
+  }
+
+  /** Time-outs already noted: cases sharing one run (Case 1.1, 1.2...) rethrow the same error. */
+  private readonly noted = new WeakSet<object>();
+
+  noteTimeout(error: unknown, caseName: string): void {
+    if (!(error instanceof JavaTimeoutError) || this.noted.has(error)) return;
+    this.noted.add(error);
+    if (!this.pending && !this.failedAfter) this.pending = caseName;
+  }
+
+  /** True once Java answers after any time-out; false if it could not be restarted. */
+  async ready(): Promise<boolean> {
+    if (this.failedAfter) return false;
+    if (!this.pending) return true;
+    const after = this.pending;
+    this.pending = null;
+    if (await this.answers()) return true;
+    this.java.retry?.();
+    if (await this.answers()) {
+      this.notice = `Java did not restart by itself after the time-out in ${after}, so it was started again; the cases after it ran as usual.`;
+      return true;
+    }
+    this.failedAfter = after;
+    this.notice = `Java could not be restarted after the time-out in ${after}, even on a second try, so the cases after it were not run. Press Test again.`;
+    return false;
+  }
+
+  notRun(): string {
+    return `Not run: Java could not be restarted after the time-out in ${this.failedAfter}.`;
+  }
+
+  private async answers(): Promise<boolean> {
+    try {
+      await this.java.call("info", []);
+      return true;
+    } catch (error) {
+      if (error instanceof JavaStoppedError) throw error;
+      return false;
+    }
+  }
 }
 
 /**
@@ -151,12 +228,17 @@ type TestRun = {
  * case passes when every test passes; a "catch" case when at least one
  * fails. Any failing test on the correct implementation scores 0 for all.
  */
-async function gradeJunit(java: JavaBackend, question: Question): Promise<CaseResult[]> {
+async function gradeJunit(java: JavaBackend, question: Question): Promise<{ cases: CaseResult[]; notice?: string }> {
   const { cases, testClass, timeLimitMs = DEFAULT_TIME_LIMIT_MS } = question.tests;
   const dirs = sandboxDirs(java.paths);
   const sep = java.paths.pathSeparator;
   const runs = new Map<string, TestRun | { failed: string }>();
+  const restarts = new Restarts(java);
   for (const name of new Set(cases.map((c) => c.implementation!))) {
+    if (!(await restarts.ready())) {
+      runs.set(name, { failed: restarts.notRun() });
+      continue;
+    }
     const src = `${dirs.root}/impl-${name}-src`;
     const out = `${dirs.root}/impl-${name}`;
     await writeFiles(java, src, question.implementations?.[name] ?? {});
@@ -181,9 +263,11 @@ async function gradeJunit(java: JavaBackend, question: Question): Promise<CaseRe
       runs.set(name, run);
     } catch (error) {
       if (error instanceof JavaStoppedError) throw error;
+      restarts.noteTimeout(error, `the tests against the ${name} implementation`);
       runs.set(name, { failed: failureReason(error, timeLimitMs) });
     }
   }
+  await restarts.ready();
 
   const results = cases.map((testCase, i) => {
     const run = runs.get(testCase.implementation!)!;
@@ -207,10 +291,14 @@ async function gradeJunit(java: JavaBackend, question: Question): Promise<CaseRe
   });
   // A suite that fails on a correct implementation proves nothing about the buggy ones.
   const wrongOnCorrect = results.some((r, i) => cases[i].expect === "pass" && !r.passed);
-  if (!wrongOnCorrect) return results;
-  return results.map((r, i) =>
-    cases[i].expect === "pass" ? r : caseResult(cases[i], i, false, { reason: "Your tests fail on a correct implementation." }),
-  );
+  const notice = restarts.notice ? { notice: restarts.notice } : {};
+  if (!wrongOnCorrect) return { cases: results, ...notice };
+  return {
+    cases: results.map((r, i) =>
+      cases[i].expect === "pass" ? r : caseResult(cases[i], i, false, { reason: "Your tests fail on a correct implementation." }),
+    ),
+    ...notice,
+  };
 }
 
 function notRun(need: string): string {

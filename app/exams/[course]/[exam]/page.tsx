@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { currentUserId } from "@/auth";
+import { VersionPage } from "@/components/exams/VersionPage";
 import { Workspace } from "@/components/workspace/Workspace";
 import { getOpenExam, listExams } from "@/lib/content";
 
 type Params = { course: string; exam: string };
 
 export function generateStaticParams(): Params[] {
-  // Drafts are left out in production.
+  // Drafts are left out in production; versions have their own route.
   return listExams()
-    .filter((exam) => getOpenExam(exam.id))
+    .filter((exam) => getOpenExam(exam.id) && !exam.version)
     .map((exam) => {
       const [course, name] = exam.id.split("/");
       return { course, exam: name };
@@ -42,5 +43,7 @@ async function ExamWorkspace({ params }: { params: Promise<Params> }) {
   // each user's attempt separately, by this id.
   const userId = await currentUserId();
   if (!userId) redirect("/");
+  // A ladder exam (Midterm 4) opens on its version page; each version is an exam of its own.
+  if (found.versions) return <VersionPage exam={found} userId={userId} />;
   return <Workspace exam={found} userId={userId} />;
 }

@@ -19,10 +19,23 @@ export function getExam(id: string): Exam | undefined {
 }
 
 /**
- * Exams students can open: in production, every exam except drafts
- * (exam.json "draft": true, unreleased). In development, drafts too.
+ * Whether students can open an exam's pages: in production, every exam
+ * except drafts (exam.json "draft": true, unreleased; a version of a draft
+ * is a draft too). In development, drafts too. Only complete versions of a
+ * ladder exam exist as exams (loadExamVersions), so an incomplete one is
+ * never open; a ladder exam itself opens as its version page.
  */
+export function isOpen(exam: Exam, production = process.env.NODE_ENV === "production"): boolean {
+  return !(exam.meta.draft && production);
+}
+
+/** An exam students can open (isOpen), by id: "<course>/<exam>", or "<course>/<exam>/<version>". */
 export function getOpenExam(id: string): Exam | undefined {
   const exam = getExam(id);
-  return exam && !(exam.meta.draft && process.env.NODE_ENV === "production") ? exam : undefined;
+  return exam && isOpen(exam) ? exam : undefined;
+}
+
+/** The exam a version belongs to, or the exam itself: where its readiness meter and goal live. */
+export function familyOf(exam: Exam): string {
+  return exam.version?.family ?? exam.id;
 }

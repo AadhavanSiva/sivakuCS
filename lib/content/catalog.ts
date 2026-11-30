@@ -24,13 +24,16 @@ function section(slug: string): { key: string; title: string; rank: number } {
 /**
  * Exams grouped for the exam list, keeping the content order inside each
  * section. The samples and drafts (exam.json "draft": true) are for
- * development only: listed only with includeSamples.
+ * development only: listed only with includeSamples. A ladder exam is
+ * listed once (it opens its version page), never its versions.
  */
 export function examCatalog(exams: Exam[], { includeSamples }: { includeSamples: boolean }): CourseCatalog[] {
   const courses = new Map<string, Map<string, ExamSection & { rank: number }>>();
   for (const exam of exams) {
     const [course, slug] = exam.id.split("/");
     if ((slug === SAMPLES || exam.meta.draft) && !includeSamples) continue;
+    // A version of a ladder exam is reached from that exam's version page.
+    if (exam.version) continue;
     const s = section(slug);
     const sections = courses.get(course) ?? new Map();
     courses.set(course, sections);
