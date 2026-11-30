@@ -50,22 +50,27 @@ test("a slot with all seven versions: the exam serves medium-1, verify sees all 
 });
 
 test("a draft exam is for development only: off the exam list in production, and its pages 404", async () => {
-  const exams = ["midterm-3", "midterm-4", "samples"].map((name) => loadExam(join(CONTENT_ROOT, "cs180", name)));
-  expect(exams[1].meta.draft).toBe(true);
+  // No exam is a draft now Midterm 4 is released, so this one plays one.
+  const [m3, m4, samples] = ["midterm-3", "midterm-4", "samples"].map((name) => loadExam(join(CONTENT_ROOT, "cs180", name)));
+  expect(m4.meta.draft).toBeUndefined();
+  const draft = { ...m4, id: "cs180/midterm-5", meta: { ...m4.meta, title: "Midterm 5", draft: true } };
+  const exams = [m3, m4, draft, samples];
   const listed = (includeSamples: boolean) => examCatalog(exams, { includeSamples }).flatMap((c) => c.sections.flatMap((s) => s.exams.map((e) => e.id)));
-  expect(listed(false)).toEqual(["cs180/midterm-3"]);
-  expect(listed(true)).toEqual(["cs180/midterm-3", "cs180/midterm-4", "cs180/samples"]);
+  expect(listed(false)).toEqual(["cs180/midterm-3", "cs180/midterm-4"]);
+  expect(listed(true)).toEqual(["cs180/midterm-3", "cs180/midterm-4", "cs180/midterm-5", "cs180/samples"]);
 
-  // getOpenExam (the exam and results pages): undefined for a draft in production only.
-  const { getOpenExam } = await import("../lib/content");
+  // isOpen (the exam and results pages): closed for a draft in production only.
+  const { getOpenExam, isOpen } = await import("../lib/content");
+  expect(isOpen(draft, true)).toBe(false);
+  expect(isOpen(draft, false)).toBe(true);
   const env = process.env as Record<string, string | undefined>;
   const before = env.NODE_ENV;
   try {
     env.NODE_ENV = "production";
-    expect(getOpenExam("cs180/midterm-4")).toBeUndefined();
-    expect(getOpenExam("cs180/midterm-3")?.id).toBe("cs180/midterm-3");
-    env.NODE_ENV = "development";
     expect(getOpenExam("cs180/midterm-4")?.id).toBe("cs180/midterm-4");
+    expect(getOpenExam("cs180/midterm-4/medium-1")?.id).toBe("cs180/midterm-4/medium-1");
+    expect(getOpenExam("cs180/midterm-4/medium-3")).toBeUndefined();
+    expect(getOpenExam("cs180/midterm-3")?.id).toBe("cs180/midterm-3");
   } finally {
     env.NODE_ENV = before;
   }

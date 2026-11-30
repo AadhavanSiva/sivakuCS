@@ -1,7 +1,6 @@
 {
   "title": "Midterm 4",
   "minutes": 60,
-  "draft": true,
   "topics": [
     "Agent loops",
     "Agent verification",

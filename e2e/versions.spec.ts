@@ -126,8 +126,9 @@ test("taking Medium 1: its own URL, attempt and results; 'Midterm 4 · Medium 1'
 test("an incomplete version 404s, and in production only complete, released versions open; Midterms 1 to 3 have no version page", async ({ page }) => {
   await signInAsNew(page, `versions-404-${RUN}`);
   for (const path of [`/exams/${FAMILY}/medium-3`, `/exams/${FAMILY}/hard-1`, `/exams/${FAMILY}/medium-3/results`, `/exams/${FAMILY}/results`, "/exams/cs180/midterm-1/medium-1"]) {
-    // Next's 404 page. (The status is 404 for paths prerendered in production; the URL is
-    // read behind Suspense, for instant navigation, so a page rendered on request streams it.)
+    // Next's 404 page. (In production every ladder version is prerendered, so an incomplete one
+    // gets status 404; the URL is read behind Suspense, for instant navigation, so a page
+    // rendered on request, as here in development, streams it with status 200.)
     await page.goto(path);
     await expect(page.getByText("This page could not be found."), path).toBeVisible();
     await expect(page.getByTestId("timer-no")).toHaveCount(0);
@@ -140,9 +141,9 @@ test("an incomplete version 404s, and in production only complete, released vers
   expect(getExam(`${FAMILY}/medium-3`)).toBeUndefined();
   expect(getExam(FAMILY)!.versions!.find((v) => v.name === "medium-3")).toMatchObject({ available: false });
   expect(getExam(FAMILY)!.versions!.filter((v) => v.available).map((v) => v.name)).toEqual(COMPLETE);
-  // In production: a complete version of a released exam opens; while Midterm 4 is a draft, nothing does.
-  expect(isOpen({ ...medium1, meta: { ...medium1.meta, draft: false } }, true)).toBe(true);
-  expect(isOpen(medium1, true)).toBe(false);
-  expect(isOpen(getExam(FAMILY)!, true)).toBe(false);
+  // In production: Midterm 4 is released, so it and its complete versions open; a draft version would not.
+  expect(isOpen(medium1, true)).toBe(true);
+  expect(isOpen(getExam(FAMILY)!, true)).toBe(true);
+  expect(isOpen({ ...medium1, meta: { ...medium1.meta, draft: true } }, true)).toBe(false);
   expect(getOpenExam(`${FAMILY}/medium-1`)?.id).toBe(medium1.id);
 });
