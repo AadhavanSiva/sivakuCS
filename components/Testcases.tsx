@@ -40,7 +40,7 @@ export function Testcases({ result }: { result: GradeResult }) {
 
 function CaseRow({ testCase }: { testCase: CaseResult }) {
   // Every row opens. Only a failed sample case says why; a failed hidden
-  // case says only that it did not pass.
+  // case says only that it did not pass, or, if it was not run, why not.
   const explained = testCase.sample && !testCase.passed && Boolean(testCase.reason);
   const [open, setOpen] = useState(false);
   const earned = testCase.passed ? testCase.points : 0;
@@ -97,7 +97,7 @@ function CaseRow({ testCase }: { testCase: CaseResult }) {
       )}
       {open && !explained && (
         <p data-testid="testcase-detail" className="px-2.5 pb-2.5 pl-6 font-mono text-[12px] text-neutral-200">
-          {testCase.passed ? "Passed." : `Failed: ${testCase.name}: did not pass.`}
+          {testCase.passed ? "Passed." : testCase.notRun ? testCase.reason : `Failed: ${testCase.name}: did not pass.`}
         </p>
       )}
     </li>

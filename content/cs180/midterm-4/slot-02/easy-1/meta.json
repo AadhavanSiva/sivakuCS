@@ -1,0 +1,9 @@
+{
+  "title": "Two wrong tests",
+  "points": 16,
+  "topics": ["JUnit", "Agent verification"],
+  "difficulty": "easy",
+  "editable": ["MeterTest.java"],
+  "readOnly": ["Meter.java"],
+  "reference": "junit"
+}

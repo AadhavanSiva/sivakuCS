@@ -1,0 +1,9 @@
+{
+  "title": "Scrap the last round",
+  "points": 14,
+  "topics": ["Dynamic arrays", "Exceptions"],
+  "difficulty": "easy",
+  "editable": ["Scorecard.java"],
+  "readOnly": ["Main.java"],
+  "reference": "data"
+}

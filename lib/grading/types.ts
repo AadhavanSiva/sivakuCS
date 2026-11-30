@@ -167,6 +167,8 @@ export type CaseResult = {
   /** For output comparisons: what was expected and what the program produced. */
   expected?: string;
   actual?: string;
+  /** The case was not run (after 3 time-outs in a row, or Java not restarting): its reason shows even when hidden. */
+  notRun?: boolean;
 };
 
 export type GradeResult = {
@@ -179,6 +181,6 @@ export type GradeResult = {
   /** Points earned; 0 if the code does not compile. */
   score: number;
   maxScore: number;
-  /** Something about the grading itself the student should know: Java had to be restarted after a time-out, or could not be. */
+  /** Something about the grading itself the student should know: grading stopped after 3 time-outs in a row, or Java had to be restarted after a time-out, or could not be. */
   notice?: string;
 };

@@ -164,6 +164,26 @@ The slowest figure in each row is the first run of the day, when CheerpJ's
 CDN and the server were cold. Without the warm-up compile, a student's
 first Run would take 5–11 s.
 
+## Launch checklist
+
+Before a public launch. A **blocker** must be done first.
+
+- [ ] **Blocker: run Java in a cross-site sandbox frame.** Today the browser's
+  Java (CheerpJ, in a Web Worker) shares the page's process, and CheerpJ
+  never throws `OutOfMemoryError`: student code that fills memory grows the
+  tab's heap until Chrome kills the whole tab ("Aw, Snap"), about 14 s in
+  for a fast filler, so questions with 10–15 s limits and the 10 s Run limit
+  can crash before any time-out. Measured fix (30 Nov 2026): load the
+  sandbox worker inside an iframe served from a **different registrable
+  domain** (a second `*.vercel.app` project or a second domain; a
+  `sandbox.` subdomain is the same site and does not work), talking to the
+  page with `postMessage`. Desktop Chrome, Edge and Firefox then give the
+  frame its own process: only the frame dies, the page notices within 2 s
+  and has a fresh JVM about 2 s later, with no reload and no lost code.
+  Safari and Android Chrome isolate fewer sites and behave as today. Needs
+  the second site set up; about a day's work with tests. Not built yet.
+- [ ] Confirm the CheerpJ licence covers sivakuCS (below).
+
 ## Licence note: CheerpJ
 
 CheerpJ is not open source. Its free **Community** licence covers
@@ -742,7 +762,13 @@ starter, solution and broken variants both ways and require identical
 results.
 
 Each case has its own time limit; a case that runs past it fails, and the JVM
-is restarted for the next one. The hidden harness is compiled against the
+is restarted for the next one. After 3 time-outs in a row (cases sharing one
+run count once; a case that ends by itself in between starts the count
+again), the question's remaining cases are not run: they score 0, each says
+"Not run: stopped after 3 time-outs in a row." even when hidden, and the note
+above the results says why. Each time-out costs the limit plus a restart, so
+a loop that never ends would otherwise keep the student waiting minutes.
+The hidden harness is compiled against the
 student's compiled classes, so a renamed method or a changed signature fails
 the tests rather than the build.
 

@@ -1,0 +1,9 @@
+{
+  "title": "A pile on a list",
+  "points": 18,
+  "topics": ["Stacks", "ArrayList", "Interfaces"],
+  "difficulty": "easy",
+  "editable": ["TrayPile.java"],
+  "readOnly": ["Main.java", "Pile.java"],
+  "reference": "lists"
+}

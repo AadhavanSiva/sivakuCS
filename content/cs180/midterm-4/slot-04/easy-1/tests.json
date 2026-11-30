@@ -1,0 +1,16 @@
+{
+  "kind": "harness",
+  "timeLimitMs": 5000,
+  "cases": [
+    { "name": "Sample from the handout", "points": 0, "sample": true, "call": "sampleFromTheHandout" },
+    { "name": "Case 1", "points": 2, "call": "addLastToAnEmptyList" },
+    { "name": "Case 2", "points": 2, "call": "addLastKeepsOrder" },
+    { "name": "Case 3", "points": 2, "call": "addLastAfterAddFirst" },
+    { "name": "Case 4", "points": 2, "call": "getEveryIndex" },
+    { "name": "Case 5", "points": 2, "call": "getAtSizeThrows" },
+    { "name": "Case 6", "points": 2, "call": "getNegativeThrows" },
+    { "name": "Case 7", "points": 2, "call": "getOnAnEmptyList" },
+    { "name": "Case 8", "points": 2, "call": "sizeCounts" },
+    { "name": "Case 9", "points": 2, "call": "longerList" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "title": "Round brackets",
+  "points": 18,
+  "topics": ["Stacks", "Strings"],
+  "difficulty": "easy",
+  "editable": ["Formula.java"],
+  "readOnly": ["Main.java", "Stack.java", "LinkedStack.java"],
+  "reference": "data"
+}

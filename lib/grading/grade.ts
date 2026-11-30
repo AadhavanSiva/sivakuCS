@@ -78,8 +78,8 @@ export async function gradeQuestion(
   const sets = [undefined, ...new Set(cases.map((c) => c.against).filter((s): s is string => Boolean(s)))];
   for (const set of sets) {
     const group = [...cases.entries()].filter(([, c]) => c.against === set);
-    if (restarts.down) {
-      for (const [i, c] of group) results[i] = caseResult(c, i, false, { reason: restarts.notRun() });
+    if (restarts.down || restarts.stopped) {
+      for (const [i, c] of group) results[i] = notRunResult(c, i, restarts.notRun());
       continue;
     }
     if (set !== undefined) {
@@ -102,17 +102,19 @@ export async function gradeQuestion(
     const silent = new Set<string>();
     for (const [i, testCase] of group) {
       // After a time-out, the cases after it run on the fresh JVM, once it is back.
-      if (!(await restarts.ready())) {
-        results[i] = caseResult(testCase, i, false, { reason: restarts.notRun() });
+      // After 3 time-outs in a row, the rest are not run (each would cost a time-out and a restart).
+      if (restarts.stopped || !(await restarts.ready())) {
+        results[i] = notRunResult(testCase, i, restarts.notRun());
         continue;
       }
       const blocked = testCase.needs?.find((need) => silent.has(need));
       if (blocked) {
-        results[i] = caseResult(testCase, i, false, { reason: notRun(blocked) });
+        results[i] = notRunResult(testCase, i, notRun(blocked));
         continue;
       }
       try {
         results[i] = await runCase(java, question, testCase, i, classPath, timeLimitMs, runs, silent);
+        restarts.noteFinished();
       } catch (error) {
         if (error instanceof JavaStoppedError) throw error;
         restarts.noteTimeout(error, testCase.name);
@@ -122,8 +124,12 @@ export async function gradeQuestion(
   }
   // A time-out in the last case: leave Java running for whatever comes next (Submit's next question).
   await restarts.ready();
-  return result(results, restarts.notice ? { notice: restarts.notice } : {});
+  const notice = restarts.noticeFor(results);
+  return result(results, notice ? { notice } : {});
 }
+
+/** Time-outs in a row after which a question's remaining cases are not run. */
+export const MAX_TIMEOUTS_IN_A_ROW = 3;
 
 /**
  * Restarting Java after a time-out (the browser terminates the worker and
@@ -139,19 +145,50 @@ class Restarts {
   private failedAfter: string | null = null;
   notice: string | undefined;
 
+  /** Time-outs since the last run that ended by itself; at MAX_TIMEOUTS_IN_A_ROW the rest are not run. */
+  private inARow = 0;
+  /** The cases that timed out, in this streak. */
+  private streak: string[] = [];
+
   constructor(private readonly java: JavaBackend) {}
 
   get down(): boolean {
     return this.failedAfter !== null;
   }
 
+  /** Stopped after MAX_TIMEOUTS_IN_A_ROW time-outs in a row. */
+  get stopped(): boolean {
+    return this.inARow >= MAX_TIMEOUTS_IN_A_ROW;
+  }
+
   /** Time-outs already noted: cases sharing one run (Case 1.1, 1.2...) rethrow the same error. */
   private readonly noted = new WeakSet<object>();
 
+  /**
+   * A case failed with this error. A new time-out adds to the streak; any
+   * other error means the code ran and ended, which breaks it. A case
+   * sharing a run that already timed out (Case 1.2 after 1.1) changes nothing.
+   */
   noteTimeout(error: unknown, caseName: string): void {
-    if (!(error instanceof JavaTimeoutError) || this.noted.has(error)) return;
+    if (error instanceof JavaTimeoutError && this.noted.has(error)) return;
+    if (!(error instanceof JavaTimeoutError)) {
+      this.breakStreak();
+      return;
+    }
     this.noted.add(error);
+    this.inARow++;
+    this.streak.push(caseName);
     if (!this.pending && !this.failedAfter) this.pending = caseName;
+  }
+
+  /** A case ran to the end (passed or failed, but no time-out): the streak starts again. */
+  noteFinished(): void {
+    this.breakStreak();
+  }
+
+  private breakStreak(): void {
+    this.inARow = 0;
+    this.streak = [];
   }
 
   /** True once Java answers after any time-out; false if it could not be restarted. */
@@ -172,7 +209,24 @@ class Restarts {
   }
 
   notRun(): string {
+    if (this.stopped) return `Not run: stopped after ${MAX_TIMEOUTS_IN_A_ROW} time-outs in a row.`;
     return `Not run: Java could not be restarted after the time-out in ${this.failedAfter}.`;
+  }
+
+  /** The note above the results: why grading stopped early, and any restart trouble. */
+  noticeFor(results: CaseResult[]): string | undefined {
+    const notes: string[] = [];
+    // Only when cases were skipped: a third time-out in the last case stops nothing.
+    const left = this.stopped ? results.filter((r) => r.reason === this.notRun()).length : 0;
+    if (left > 0) {
+      const names = this.streak.slice(0, MAX_TIMEOUTS_IN_A_ROW);
+      notes.push(
+        `Stopped after ${MAX_TIMEOUTS_IN_A_ROW} time-outs in a row (${names.slice(0, -1).join(", ")} and ${names.at(-1)}), ` +
+          `so the ${left === 1 ? "last case was" : `last ${left} cases were`} not run and score 0. Look for a loop that never ends.`,
+      );
+    }
+    if (this.notice) notes.push(this.notice);
+    return notes.length > 0 ? notes.join(" ") : undefined;
   }
 
   private async answers(): Promise<boolean> {
@@ -232,11 +286,11 @@ async function gradeJunit(java: JavaBackend, question: Question): Promise<{ case
   const { cases, testClass, timeLimitMs = DEFAULT_TIME_LIMIT_MS } = question.tests;
   const dirs = sandboxDirs(java.paths);
   const sep = java.paths.pathSeparator;
-  const runs = new Map<string, TestRun | { failed: string }>();
+  const runs = new Map<string, TestRun | { failed: string; notRun?: true }>();
   const restarts = new Restarts(java);
   for (const name of new Set(cases.map((c) => c.implementation!))) {
-    if (!(await restarts.ready())) {
-      runs.set(name, { failed: restarts.notRun() });
+    if (restarts.stopped || !(await restarts.ready())) {
+      runs.set(name, { failed: restarts.notRun(), notRun: true });
       continue;
     }
     const src = `${dirs.root}/impl-${name}-src`;
@@ -261,6 +315,7 @@ async function gradeJunit(java: JavaBackend, question: Question): Promise<{ case
       let run = await once();
       if (run.runtimeFault) run = await once();
       runs.set(name, run);
+      restarts.noteFinished();
     } catch (error) {
       if (error instanceof JavaStoppedError) throw error;
       restarts.noteTimeout(error, `the tests against the ${name} implementation`);
@@ -271,7 +326,7 @@ async function gradeJunit(java: JavaBackend, question: Question): Promise<{ case
 
   const results = cases.map((testCase, i) => {
     const run = runs.get(testCase.implementation!)!;
-    if ("failed" in run) return caseResult(testCase, i, false, { reason: run.failed });
+    if ("failed" in run) return run.notRun ? notRunResult(testCase, i, run.failed) : caseResult(testCase, i, false, { reason: run.failed });
     if (run.tests === null) return caseResult(testCase, i, false, { reason: `Your tests could not run: ${run.error}` });
     const ran = run.tests.filter((t) => !t.skipped);
     const failed = ran.filter((t) => !t.passed);
@@ -291,7 +346,8 @@ async function gradeJunit(java: JavaBackend, question: Question): Promise<{ case
   });
   // A suite that fails on a correct implementation proves nothing about the buggy ones.
   const wrongOnCorrect = results.some((r, i) => cases[i].expect === "pass" && !r.passed);
-  const notice = restarts.notice ? { notice: restarts.notice } : {};
+  const said = restarts.noticeFor(results);
+  const notice = said ? { notice: said } : {};
   if (!wrongOnCorrect) return { cases: results, ...notice };
   return {
     cases: results.map((r, i) =>
@@ -311,6 +367,11 @@ function failureReason(error: unknown, timeLimitMs: number): string {
   return error instanceof JavaTimeoutError
     ? `Timed out: your code ran for more than ${timeLimitMs / 1000} seconds.`
     : `Could not run the test: ${error instanceof Error ? error.message : String(error)}`;
+}
+
+/** A case that did not run (it shows why, even when hidden: the reason is about the grading, not the test). */
+function notRunResult(testCase: TestCase, index: number, reason: string): CaseResult {
+  return caseResult(testCase, index, false, { reason, notRun: true });
 }
 
 function caseResult(testCase: TestCase, index: number, passed: boolean, detail: Partial<CaseResult> = {}): CaseResult {

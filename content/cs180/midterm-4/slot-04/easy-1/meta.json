@@ -1,0 +1,9 @@
+{
+  "title": "Queue up a song",
+  "points": 18,
+  "topics": ["Linked lists", "Exceptions"],
+  "difficulty": "easy",
+  "editable": ["Playlist.java"],
+  "readOnly": ["Main.java", "Node.java"],
+  "reference": "data"
+}

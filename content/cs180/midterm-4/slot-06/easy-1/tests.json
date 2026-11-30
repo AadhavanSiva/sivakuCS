@@ -1,0 +1,16 @@
+{
+  "kind": "harness",
+  "timeLimitMs": 5000,
+  "cases": [
+    { "name": "Sample from the handout", "points": 0, "sample": true, "call": "sampleFromTheHandout" },
+    { "name": "Case 1", "points": 2, "call": "lastInFirstOut" },
+    { "name": "Case 2", "points": 2, "call": "peekLeavesIt" },
+    { "name": "Case 3", "points": 2, "call": "sizeAndIsEmpty" },
+    { "name": "Case 4", "points": 2, "call": "emptyPopThrows" },
+    { "name": "Case 5", "points": 2, "call": "emptyPeekThrows" },
+    { "name": "Case 6", "points": 2, "call": "sameNumberTwice" },
+    { "name": "Case 7", "points": 2, "call": "emptiedAndRefilled" },
+    { "name": "Case 8", "points": 2, "call": "onlyTheList" },
+    { "name": "Case 9", "points": 2, "call": "longerRun" }
+  ]
+}

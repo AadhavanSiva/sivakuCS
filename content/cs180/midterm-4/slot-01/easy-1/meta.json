@@ -1,0 +1,9 @@
+{
+  "title": "Look it up",
+  "points": 16,
+  "topics": ["Agent loops", "ArrayList", "Strings"],
+  "difficulty": "easy",
+  "editable": ["Researcher.java"],
+  "readOnly": ["Main.java", "Model.java", "Tools.java"],
+  "reference": "agents"
+}

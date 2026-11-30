@@ -1,0 +1,12 @@
+{
+  "kind": "junit",
+  "testClass": "MeterTest",
+  "timeLimitMs": 10000,
+  "keepTests": ["startsExpired", "coinAddsFifteen", "coinsStopAtTwoHours", "setAcceptsTheLimits", "tickStopsAtZero"],
+  "cases": [
+    { "name": "Sample: your tests pass on a correct ParkingMeter", "points": 0, "sample": true, "implementation": "correct", "expect": "pass" },
+    { "name": "Case 1: your tests pass on a correct ParkingMeter", "points": 2, "implementation": "correct", "expect": "pass" },
+    { "name": "Case 2: bug caught", "points": 7, "implementation": "no-cap", "expect": "catch" },
+    { "name": "Case 3: bug caught", "points": 7, "implementation": "top-limit-refused", "expect": "catch" }
+  ]
+}

@@ -1,0 +1,30 @@
+/** A parking meter. */
+public class ParkingMeter implements Meter {
+    private int minutes = 0;
+
+    public void addCoin() {
+        minutes = minutes + 15;
+    }
+
+    public void tick() {
+        if (minutes > 0) {
+            minutes--;
+        }
+    }
+
+    public boolean setMinutes(int m) {
+        if (m < 0 || m > 120) {
+            return false;
+        }
+        minutes = m;
+        return true;
+    }
+
+    public boolean expired() {
+        return minutes == 0;
+    }
+
+    public int getMinutes() {
+        return minutes;
+    }
+}

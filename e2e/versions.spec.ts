@@ -13,14 +13,14 @@ const medium1 = getExam(`${FAMILY}/medium-1`) as Exam;
 const GRADING_TIMEOUT = 4 * 60_000;
 const ORDER = ["easy-1", "medium-1", "medium-2", "medium-3", "medium-4", "hard-1", "hard-2"];
 /** The versions with all six slots written. */
-const COMPLETE = ["medium-1", "medium-2"];
+const COMPLETE = ["easy-1", "medium-1", "medium-2"];
 const LABELS = ["Easy", "Medium 1", "Medium 2", "Medium 3", "Medium 4", "Hard 1", "Hard 2"];
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 1366, height: 900 } });
 
 const card = (page: Page, name: string) => page.getByTestId(`version-${name}`);
 
-test("the version page: seven versions in ladder order, Medium 1 (the benchmark) and Medium 2 open, the rest coming soon, difficulty in words", async ({ page }) => {
+test("the version page: seven versions in ladder order, Easy, Medium 1 (the benchmark) and Medium 2 open, the rest coming soon, difficulty in words", async ({ page }) => {
   await signInAsNew(page, `versions-page-${RUN}`);
   await page.goto("/exams");
   // Midterm 4 is listed once; its versions are not.
@@ -35,17 +35,20 @@ test("the version page: seven versions in ladder order, Medium 1 (the benchmark)
   expect(await cards.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).toEqual(ORDER.map((n) => `version-${n}`));
   for (const [i, name] of ORDER.entries()) await expect(card(page, name)).toContainText(LABELS[i]);
 
-  // Medium 1 and 2 have all six slots: they open; the others are not links.
+  // Easy and Medium 1 and 2 have all six slots: they open; the others are not links.
   const open = card(page, "medium-1");
   await expect(open).toHaveAttribute("data-available", "true");
   await expect(open).toHaveAttribute("href", `/exams/${FAMILY}/medium-1`);
   await expect(open.getByTestId("benchmark")).toHaveText("Benchmark");
   await expect(open).toContainText("6 questions · 100 points · 60 minutes");
   await expect(open.getByTestId("version-status")).toHaveText(/^Not taken/);
-  await expect(card(page, "medium-2")).toHaveAttribute("data-available", "true");
-  await expect(card(page, "medium-2")).toHaveAttribute("href", `/exams/${FAMILY}/medium-2`);
-  await expect(card(page, "medium-2").getByTestId("benchmark")).toHaveCount(0);
-  await expect(card(page, "medium-2").getByTestId("version-status")).toHaveText(/^Not taken/);
+  for (const name of ["easy-1", "medium-2"]) {
+    await expect(card(page, name)).toHaveAttribute("data-available", "true");
+    await expect(card(page, name)).toHaveAttribute("href", `/exams/${FAMILY}/${name}`);
+    await expect(card(page, name).getByTestId("benchmark")).toHaveCount(0);
+    await expect(card(page, name).getByTestId("version-status")).toHaveText(/^Not taken/);
+  }
+  await expect(card(page, "easy-1")).toContainText("6 questions · 100 points · 60 minutes");
   for (const name of ORDER.filter((n) => !COMPLETE.includes(n))) {
     await expect(card(page, name)).toHaveAttribute("data-available", "false");
     await expect(card(page, name).getByTestId("version-status")).toHaveText("Coming soon");
