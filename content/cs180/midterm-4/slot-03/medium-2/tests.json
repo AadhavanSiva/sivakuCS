@@ -1,0 +1,15 @@
+{
+  "kind": "harness",
+  "timeLimitMs": 5000,
+  "cases": [
+    { "name": "Sample from the handout", "points": 0, "sample": true, "call": "sampleFromTheHandout" },
+    { "name": "Case 1", "points": 1, "call": "middleKeepsOrder" },
+    { "name": "Case 2", "points": 2, "call": "firstLastAndFull" },
+    { "name": "Case 3", "points": 2, "call": "badIndexChangesNothing" },
+    { "name": "Case 4", "points": 2, "call": "shrinksBelowAQuarter" },
+    { "name": "Case 5", "points": 2, "call": "aQuarterExactlyStays" },
+    { "name": "Case 6", "points": 2, "call": "neverBelowTen" },
+    { "name": "Case 7", "points": 2, "call": "contentsAfterShrink" },
+    { "name": "Case 8", "points": 1, "call": "addAfterShrink" }
+  ]
+}

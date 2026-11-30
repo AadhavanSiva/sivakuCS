@@ -297,7 +297,11 @@ test("Midterm 4: every version feeds the one meter, and new is per question vers
   expect(r.slots[0].results.map((x) => x.isNew)).toEqual([true, false]);
   // A version's meter is its exam's.
   expect(examReadiness(medium1, history, NOW).expected).toBeCloseTo(r.expected, 10);
-  // With only Medium 1 complete, its questions are all there is to serve.
-  expect(servedBefore(family, history)).toBe(true);
+  // Medium 2 is complete too, and none of its questions has been served: the next attempt need not be all repeats.
+  expect(servedBefore(family, history)).toBe(false);
+  // Once an attempt at Medium 2 has served its questions (open over 2 minutes), every version has been.
+  const medium2 = getExam("cs180/midterm-4/medium-2")!;
+  const both = { attempts: [...attempts, { id: "b3", examId: medium2.id, startedAt: NOW - DAY, submittedAt: NOW - DAY + 50 * 60_000, timed: true }], records };
+  expect(servedBefore(family, both)).toBe(true);
   expect(servedBefore(family, { attempts: [], records: [] })).toBe(false);
 });

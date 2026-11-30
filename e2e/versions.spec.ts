@@ -12,13 +12,15 @@ const FAMILY = "cs180/midterm-4";
 const medium1 = getExam(`${FAMILY}/medium-1`) as Exam;
 const GRADING_TIMEOUT = 4 * 60_000;
 const ORDER = ["easy-1", "medium-1", "medium-2", "medium-3", "medium-4", "hard-1", "hard-2"];
+/** The versions with all six slots written. */
+const COMPLETE = ["medium-1", "medium-2"];
 const LABELS = ["Easy", "Medium 1", "Medium 2", "Medium 3", "Medium 4", "Hard 1", "Hard 2"];
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 1366, height: 900 } });
 
 const card = (page: Page, name: string) => page.getByTestId(`version-${name}`);
 
-test("the version page: seven versions in ladder order, Medium 1 open as the benchmark, the rest coming soon, difficulty in words", async ({ page }) => {
+test("the version page: seven versions in ladder order, Medium 1 (the benchmark) and Medium 2 open, the rest coming soon, difficulty in words", async ({ page }) => {
   await signInAsNew(page, `versions-page-${RUN}`);
   await page.goto("/exams");
   // Midterm 4 is listed once; its versions are not.
@@ -33,14 +35,18 @@ test("the version page: seven versions in ladder order, Medium 1 open as the ben
   expect(await cards.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).toEqual(ORDER.map((n) => `version-${n}`));
   for (const [i, name] of ORDER.entries()) await expect(card(page, name)).toContainText(LABELS[i]);
 
-  // Only Medium 1 has all six slots: it opens; the others are not links.
+  // Medium 1 and 2 have all six slots: they open; the others are not links.
   const open = card(page, "medium-1");
   await expect(open).toHaveAttribute("data-available", "true");
   await expect(open).toHaveAttribute("href", `/exams/${FAMILY}/medium-1`);
   await expect(open.getByTestId("benchmark")).toHaveText("Benchmark");
   await expect(open).toContainText("6 questions · 100 points · 60 minutes");
   await expect(open.getByTestId("version-status")).toHaveText(/^Not taken/);
-  for (const name of ORDER.filter((n) => n !== "medium-1")) {
+  await expect(card(page, "medium-2")).toHaveAttribute("data-available", "true");
+  await expect(card(page, "medium-2")).toHaveAttribute("href", `/exams/${FAMILY}/medium-2`);
+  await expect(card(page, "medium-2").getByTestId("benchmark")).toHaveCount(0);
+  await expect(card(page, "medium-2").getByTestId("version-status")).toHaveText(/^Not taken/);
+  for (const name of ORDER.filter((n) => !COMPLETE.includes(n))) {
     await expect(card(page, name)).toHaveAttribute("data-available", "false");
     await expect(card(page, name).getByTestId("version-status")).toHaveText("Coming soon");
     expect(await card(page, name).evaluate((e) => e.tagName)).toBe("DIV");
@@ -84,6 +90,8 @@ test("taking Medium 1: its own URL, attempt and results; 'Midterm 4 · Medium 1'
   await page.getByTestId("submit-confirm-yes").click();
   await page.waitForURL(`**/exams/${FAMILY}/medium-1/results`, { timeout: GRADING_TIMEOUT });
   await expect(page.getByTestId("results-saved")).toBeVisible();
+  // Next.js may show the kept-alive results page (the earlier attempt's 46) for a moment: wait for the new one.
+  await expect(page.getByTestId("results-total")).not.toHaveText("46 / 100 points");
   const total = (await page.getByTestId("results-total").textContent())!;
   const score = Number(/^(\d+) \/ 100 points$/.exec(total)![1]);
   expect(score).toBeLessThan(46);
@@ -117,7 +125,7 @@ test("taking Medium 1: its own URL, attempt and results; 'Midterm 4 · Medium 1'
 
 test("an incomplete version 404s, and in production only complete, released versions open; Midterms 1 to 3 have no version page", async ({ page }) => {
   await signInAsNew(page, `versions-404-${RUN}`);
-  for (const path of [`/exams/${FAMILY}/medium-2`, `/exams/${FAMILY}/hard-1`, `/exams/${FAMILY}/medium-2/results`, `/exams/${FAMILY}/results`, "/exams/cs180/midterm-1/medium-1"]) {
+  for (const path of [`/exams/${FAMILY}/medium-3`, `/exams/${FAMILY}/hard-1`, `/exams/${FAMILY}/medium-3/results`, `/exams/${FAMILY}/results`, "/exams/cs180/midterm-1/medium-1"]) {
     // Next's 404 page. (The status is 404 for paths prerendered in production; the URL is
     // read behind Suspense, for instant navigation, so a page rendered on request streams it.)
     await page.goto(path);
@@ -129,8 +137,9 @@ test("an incomplete version 404s, and in production only complete, released vers
   await expect(page.getByTestId("timer-no")).toBeVisible({ timeout: 90_000 });
 
   // Only complete versions are exams at all, so an incomplete one opens nowhere.
-  expect(getExam(`${FAMILY}/medium-2`)).toBeUndefined();
-  expect(getExam(FAMILY)!.versions!.find((v) => v.name === "medium-2")).toMatchObject({ available: false });
+  expect(getExam(`${FAMILY}/medium-3`)).toBeUndefined();
+  expect(getExam(FAMILY)!.versions!.find((v) => v.name === "medium-3")).toMatchObject({ available: false });
+  expect(getExam(FAMILY)!.versions!.filter((v) => v.available).map((v) => v.name)).toEqual(COMPLETE);
   // In production: a complete version of a released exam opens; while Midterm 4 is a draft, nothing does.
   expect(isOpen({ ...medium1, meta: { ...medium1.meta, draft: false } }, true)).toBe(true);
   expect(isOpen(medium1, true)).toBe(false);

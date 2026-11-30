@@ -1,0 +1,9 @@
+{
+  "title": "Change a stop",
+  "points": 18,
+  "topics": ["Linked lists", "Exceptions"],
+  "difficulty": "medium",
+  "editable": ["StopList.java"],
+  "readOnly": ["Main.java", "Node.java"],
+  "reference": "data"
+}

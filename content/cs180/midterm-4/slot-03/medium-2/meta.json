@@ -1,0 +1,9 @@
+{
+  "title": "Strike an entry",
+  "points": 14,
+  "topics": ["Dynamic arrays", "Exceptions"],
+  "difficulty": "medium",
+  "editable": ["StepLog.java"],
+  "readOnly": ["Main.java"],
+  "reference": "data"
+}

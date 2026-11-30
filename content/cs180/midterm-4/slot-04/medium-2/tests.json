@@ -1,0 +1,16 @@
+{
+  "kind": "harness",
+  "timeLimitMs": 5000,
+  "cases": [
+    { "name": "Sample from the handout", "points": 0, "sample": true, "call": "sampleFromTheHandout" },
+    { "name": "Case 1", "points": 2, "call": "setInTheMiddle" },
+    { "name": "Case 2", "points": 2, "call": "setTheHead" },
+    { "name": "Case 3", "points": 2, "call": "setTheTail" },
+    { "name": "Case 4", "points": 2, "call": "setTheOnlyStop" },
+    { "name": "Case 5", "points": 2, "call": "badIndexChangesNothing" },
+    { "name": "Case 6", "points": 2, "call": "indexOfFindsTheFirst" },
+    { "name": "Case 7", "points": 2, "call": "indexOfMissing" },
+    { "name": "Case 8", "points": 2, "call": "setThenIndexOf" },
+    { "name": "Case 9", "points": 2, "call": "longerRoute" }
+  ]
+}
