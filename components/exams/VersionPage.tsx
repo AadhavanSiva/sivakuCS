@@ -3,12 +3,14 @@
 // the others show as "Coming soon". Each card shows the student's best and
 // last score on that version.
 import Link from "next/link";
+import { GoalNudge } from "@/components/GoalNudge";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getExam } from "@/lib/content";
 import type { Exam, ExamVersion } from "@/lib/content/types";
 import { type Difficulty, difficultyLabel } from "@/lib/content/variant";
 import { type AttemptSummary, listAttempts } from "@/lib/db/attempts";
 import { getDb } from "@/lib/db/pool";
+import { listGoals } from "@/lib/db/progress";
 
 export type VersionScores = { best: number; last: number; maxScore: number } | null;
 
@@ -22,7 +24,9 @@ export function versionScores(attempts: AttemptSummary[], versionId: string): Ve
 }
 
 export async function VersionPage({ exam, userId }: { exam: Exam; userId: string }) {
-  const attempts = await listAttempts(getDb(), userId);
+  const db = getDb();
+  const [attempts, goals] = await Promise.all([listAttempts(db, userId), listGoals(db, userId)]);
+  const hasGoal = goals.some((g) => g.examId === exam.id);
   const versions = exam.versions ?? [];
   return (
     <>
@@ -49,6 +53,7 @@ export async function VersionPage({ exam, userId }: { exam: Exam; userId: string
           ))}
         </ul>
       </main>
+      {!hasGoal && <GoalNudge userId={userId} exams={[{ id: exam.id, title: exam.meta.title }]} />}
     </>
   );
 }

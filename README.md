@@ -516,6 +516,15 @@ and a goal does not count as reached. A goal reached for the first time is
 noted in `goals.reached_at`, so its celebration plays once. The score
 report after Submit shows the meter before and after the attempt.
 
+The **goal nudge** (`components/GoalNudge.tsx`) offers a goal (70, 80, 90
+or custom, saved with the same action as Progress) to a student with none
+for that exam: on Midterm 4's version page, and on the exam list for the
+first of Midterms 1 to 3 without one (their exam page is the workspace,
+where it never shows, as on results pages and during an attempt). It
+appears after a second without taking focus. "Not now", or Escape, hides it
+for that exam for 7 days, and a second time for good, kept in the browser
+per user and exam (`sivaku:goal-nudge:v1:<user>:<exam>`).
+
 ### How it fits together
 
 - **Sessions** are encrypted cookies (Auth.js's JWT strategy), so the

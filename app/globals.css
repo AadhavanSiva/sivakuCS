@@ -103,3 +103,15 @@ body:has([data-theme="exam"]) > footer {
   .confetti-piece { display: none; }
   .float-up { animation: none; }
 }
+
+/* The goal nudge (components/GoalNudge.tsx): fades and rises in, fades out
+   after a goal is saved. Under reduced motion it appears and goes at once. */
+@keyframes goal-nudge-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.goal-nudge { animation: goal-nudge-in 200ms ease-out backwards; transition: opacity 400ms ease-in; }
+.goal-nudge-out { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .goal-nudge { animation: none; transition: none; }
+}

@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { currentUserId } from "@/auth";
+import { GoalNudge } from "@/components/GoalNudge";
 import { SiteHeader } from "@/components/SiteHeader";
 import { listExams } from "@/lib/content";
 import { examCatalog } from "@/lib/content/catalog";
 import type { Exam } from "@/lib/content/types";
+import { getDb } from "@/lib/db/pool";
+import { listGoals } from "@/lib/db/progress";
 
 export const metadata: Metadata = { title: "Exams · sivakuCS" };
 
@@ -37,8 +42,28 @@ export default function ExamsPage() {
           </section>
         ))}
       </main>
+      <Suspense fallback={null}>
+        <ExamsGoalNudge />
+      </Suspense>
     </>
   );
+}
+
+/**
+ * The goal nudge for Midterms 1 to 3, whose exam pages open the workspace
+ * at once: offered here, for the first of them without a goal (and not
+ * dismissed in this browser). Midterm 4 offers it on its version page.
+ */
+async function ExamsGoalNudge() {
+  const userId = await currentUserId();
+  if (!userId) return null;
+  const goals = await listGoals(getDb(), userId);
+  const exams = examCatalog(listExams(), { includeSamples: false })
+    .flatMap((course) => course.sections.flatMap((section) => section.exams))
+    .filter((exam) => !exam.versions && !goals.some((g) => g.examId === exam.id))
+    .map((exam) => ({ id: exam.id, title: exam.meta.title }));
+  if (exams.length === 0) return null;
+  return <GoalNudge userId={userId} exams={exams} />;
 }
 
 function ExamCard({ exam }: { exam: Exam }) {
