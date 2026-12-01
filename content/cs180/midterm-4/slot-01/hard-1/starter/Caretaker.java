@@ -1,0 +1,34 @@
+import java.util.ArrayList;
+import java.util.List;
+
+/** Runs a model step by step, carrying out the requests the approver allows, within a budget of actions. */
+public class Caretaker {
+    private final Model model;
+    private final Tools tools;
+    private final Approver approver;
+    private final int maxSteps;
+    private final int maxActions;
+    private List<String> transcript = new ArrayList<>();
+
+    public Caretaker(Model model, Tools tools, Approver approver, int maxSteps, int maxActions) {
+        this.model = model;
+        this.tools = tools;
+        this.approver = approver;
+        this.maxSteps = maxSteps;
+        this.maxActions = maxActions;
+    }
+
+    /** @return the transcript of the latest run */
+    public List<String> getTranscript() {
+        return transcript;
+    }
+
+    /**
+     * Runs the model on an errand, as described in the question.
+     *
+     * @return the model's report, "OVER BUDGET" or "NO REPORT"
+     */
+    public String run(String errand) {
+        return "";
+    }
+}

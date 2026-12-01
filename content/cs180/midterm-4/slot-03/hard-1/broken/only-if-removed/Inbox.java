@@ -1,0 +1,67 @@
+/** The sender of each message, oldest first, kept in a growable array. */
+public class Inbox {
+    private int[] senders;
+    private int size;
+
+    /** An empty inbox with room for 10 messages. */
+    public Inbox() {
+        senders = new int[10];
+        size = 0;
+    }
+
+    /** @return the sender of the message at index i */
+    public int get(int i) {
+        if (i < 0 || i >= size) {
+            throw new IndexOutOfBoundsException("index " + i + ", size " + size);
+        }
+        return senders[i];
+    }
+
+    /** @return how many messages the inbox holds */
+    public int getSize() {
+        return size;
+    }
+
+    /** @return the length of the array */
+    public int getCapacity() {
+        return senders.length;
+    }
+
+    /** Adds a message from this sender at the end, doubling the array first if it is full. */
+    public void add(int sender) {
+        if (size == senders.length) {
+            int[] bigger = new int[senders.length * 2];
+            for (int i = 0; i < size; i++) {
+                bigger[i] = senders[i];
+            }
+            senders = bigger;
+        }
+        senders[size] = sender;
+        size++;
+    }
+
+    /**
+     * Removes every message from the sender, as described in the question.
+     *
+     * @return how many messages were removed
+     */
+    public int removeAll(int sender) {
+        int kept = 0;
+        for (int i = 0; i < size; i++) {
+            if (senders[i] != sender) {
+                senders[kept] = senders[i];
+                kept++;
+            }
+        }
+        int removed = size - kept;
+        size = kept;
+        if (removed > 0 && size * 4 < senders.length && senders.length > 10) {
+            int[] smaller = new int[senders.length / 2];
+            for (int i = 0; i < size; i++) {
+                smaller[i] = senders[i];
+            }
+            senders = smaller;
+        }
+        return removed;
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "title": "Where it goes wrong",
+  "points": 18,
+  "topics": ["Stacks", "Strings"],
+  "difficulty": "hard",
+  "editable": ["Pattern.java"],
+  "readOnly": ["Main.java", "Stack.java", "LinkedStack.java"],
+  "reference": "data"
+}

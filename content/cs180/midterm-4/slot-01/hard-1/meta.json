@@ -1,0 +1,9 @@
+{
+  "title": "Spend within a budget",
+  "points": 16,
+  "topics": ["Agent loops", "ArrayList", "Strings"],
+  "difficulty": "hard",
+  "editable": ["Caretaker.java"],
+  "readOnly": ["Main.java", "Model.java", "Tools.java", "Approver.java"],
+  "reference": "agents"
+}

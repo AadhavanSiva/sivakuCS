@@ -1,0 +1,9 @@
+{
+  "title": "A counted queue",
+  "points": 18,
+  "topics": ["Queues", "Stacks", "Interfaces"],
+  "difficulty": "hard",
+  "editable": ["TicketQueue.java"],
+  "readOnly": ["Main.java", "TicketLine.java", "Stack.java", "LinkedStack.java"],
+  "reference": "data"
+}

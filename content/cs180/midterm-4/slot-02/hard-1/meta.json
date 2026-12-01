@@ -1,0 +1,9 @@
+{
+  "title": "Repair the timer tests",
+  "points": 16,
+  "topics": ["JUnit", "Agent verification", "Exceptions"],
+  "difficulty": "hard",
+  "editable": ["TimerTest.java"],
+  "readOnly": ["Timer.java"],
+  "reference": "junit"
+}

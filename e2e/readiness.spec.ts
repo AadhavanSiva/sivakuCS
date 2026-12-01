@@ -297,14 +297,17 @@ test("Midterm 4: every version feeds the one meter, and new is per question vers
   expect(r.slots[0].results.map((x) => x.isNew)).toEqual([true, false]);
   // A version's meter is its exam's.
   expect(examReadiness(medium1, history, NOW).expected).toBeCloseTo(r.expected, 10);
-  // Easy and Medium 2 are complete too, and none of their questions has been served: the next attempt need not be all repeats.
+  // Easy, Medium 2 and Hard 1 are complete too, and none of their questions has been served: the next attempt need not be all repeats.
   expect(servedBefore(family, history)).toBe(false);
-  // Once attempts at Medium 2 and Easy have served their questions (open over 2 minutes), every version has been.
+  // Once attempts at Medium 2, Easy and Hard 1 have served their questions (open over 2 minutes), every version has been.
   const served = (id: string, n: string) => ({ id: n, examId: id, startedAt: NOW - DAY, submittedAt: NOW - DAY + 50 * 60_000, timed: true });
   const withMedium2 = { attempts: [...attempts, served("cs180/midterm-4/medium-2", "b3")], records };
   expect(servedBefore(family, withMedium2)).toBe(false);
-  const all = { attempts: [...withMedium2.attempts, served("cs180/midterm-4/easy-1", "b4")], records };
+  const withEasy = { attempts: [...withMedium2.attempts, served("cs180/midterm-4/easy-1", "b4")], records };
+  expect(servedBefore(family, withEasy)).toBe(false);
+  const all = { attempts: [...withEasy.attempts, served("cs180/midterm-4/hard-1", "b5")], records };
   expect(servedBefore(family, all)).toBe(true);
+  expect(getExam("cs180/midterm-4/hard-1")!.version).toMatchObject({ name: "hard-1", label: "Hard 1", difficulty: "hard" });
   expect(getExam("cs180/midterm-4/easy-1")!.version).toMatchObject({ name: "easy-1", label: "Easy", difficulty: "easy" });
   expect(servedBefore(family, { attempts: [], records: [] })).toBe(false);
 });

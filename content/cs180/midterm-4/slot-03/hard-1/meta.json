@@ -1,0 +1,9 @@
+{
+  "title": "Block a sender",
+  "points": 14,
+  "topics": ["Dynamic arrays"],
+  "difficulty": "hard",
+  "editable": ["Inbox.java"],
+  "readOnly": ["Main.java"],
+  "reference": "data"
+}

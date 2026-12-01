@@ -1,0 +1,13 @@
+{
+  "kind": "junit",
+  "testClass": "TimerTest",
+  "timeLimitMs": 10000,
+  "keepTests": ["startsAtZero", "rejectsOverAnHour", "tickStopsAtZero", "notLongerAtTheSameTime", "acceptsExactlyAnHour"],
+  "cases": [
+    { "name": "Sample: your tests pass on a correct KitchenTimer", "points": 0, "sample": true, "implementation": "correct", "expect": "pass" },
+    { "name": "Case 1: your tests pass on a correct KitchenTimer", "points": 1, "implementation": "correct", "expect": "pass" },
+    { "name": "Case 2: bug caught", "points": 5, "implementation": "no-exception", "expect": "catch" },
+    { "name": "Case 3: bug caught", "points": 5, "implementation": "at-the-same-time", "expect": "catch" },
+    { "name": "Case 4: bug caught", "points": 5, "implementation": "top-limit-refused", "expect": "catch" }
+  ]
+}

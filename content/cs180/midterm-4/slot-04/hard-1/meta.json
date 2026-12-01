@@ -1,0 +1,9 @@
+{
+  "title": "Pull every bead of a colour",
+  "points": 18,
+  "topics": ["Linked lists"],
+  "difficulty": "hard",
+  "editable": ["BeadChain.java"],
+  "readOnly": ["Main.java", "Node.java"],
+  "reference": "data"
+}

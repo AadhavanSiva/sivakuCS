@@ -1,0 +1,16 @@
+{
+  "kind": "harness",
+  "timeLimitMs": 5000,
+  "cases": [
+    { "name": "Sample from the handout", "points": 0, "sample": true, "call": "sampleFromTheHandout" },
+    { "name": "Case 1", "points": 2, "call": "fromTheMiddle" },
+    { "name": "Case 2", "points": 2, "call": "atTheHead" },
+    { "name": "Case 3", "points": 2, "call": "atTheTail" },
+    { "name": "Case 4", "points": 2, "call": "sideBySide" },
+    { "name": "Case 5", "points": 2, "call": "everyBead" },
+    { "name": "Case 6", "points": 2, "call": "noneMatch" },
+    { "name": "Case 7", "points": 2, "call": "endsStillWork" },
+    { "name": "Case 8", "points": 2, "call": "sizeKeepsCount" },
+    { "name": "Case 9", "points": 2, "call": "longerChain" }
+  ]
+}

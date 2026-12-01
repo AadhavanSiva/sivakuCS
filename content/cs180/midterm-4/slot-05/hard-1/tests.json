@@ -1,0 +1,16 @@
+{
+  "kind": "harness",
+  "timeLimitMs": 5000,
+  "cases": [
+    { "name": "Sample from the handout", "points": 0, "sample": true, "call": "sampleFromTheHandout" },
+    { "name": "Case 1", "points": 2, "call": "wellFormed" },
+    { "name": "Case 2", "points": 2, "call": "wrongKind" },
+    { "name": "Case 3", "points": 2, "call": "nothingOpen" },
+    { "name": "Case 4", "points": 2, "call": "leftOpen" },
+    { "name": "Case 5", "points": 2, "call": "noBrackets" },
+    { "name": "Case 6", "points": 2, "call": "otherCharacters" },
+    { "name": "Case 7", "points": 2, "call": "theFirstProblem" },
+    { "name": "Case 8", "points": 2, "call": "atTheEdges" },
+    { "name": "Case 9", "points": 2, "call": "longer" }
+  ]
+}
