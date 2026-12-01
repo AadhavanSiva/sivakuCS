@@ -108,11 +108,9 @@ public class Harness {
         Check.equal("getCapacity() with 41 messages", 80, inbox.getCapacity());
         removes(inbox, 99, 38);
         holds("after removeAll(99)", inbox, 40, others(100, 0, 20, 40));
-        // The check runs once on every call, even when nothing is removed.
-        removes(inbox, 99, 0);
-        holds("after removeAll(99) again, nothing removed", inbox, 20, others(100, 0, 20, 40));
-        removes(inbox, 7, 0);
-        holds("after removeAll(7), nothing removed", inbox, 10, others(100, 0, 20, 40));
+        // Removing one more leaves 2, still below a quarter of 40: it halves once again, to 20, not 10.
+        removes(inbox, 100, 1);
+        holds("after removeAll(100)", inbox, 20, others(100, 20, 40));
     }
 
     public static void neverBelowTen() {

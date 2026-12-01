@@ -10,8 +10,7 @@ Exactly three are bad:
 Repair the three bad tests in `TimerTest.java`. Keep all five tests with their names: a test that is removed, renamed
 or disabled does not count, and the question then scores 0. You may add more tests.
 
-`set` must **throw** an `IllegalArgumentException` for a value it does not accept. A test that a call throws must
-fail when the call does not throw: use `assertThrows` (see the reference sheet).
+`set` must **throw** an `IllegalArgumentException` for a value it does not accept.
 
 Your tests are run against a correct `KitchenTimer` and against three others, each with one bug that the agent's bad
 tests let through. You score 1 point if all your tests pass on the correct `KitchenTimer`, and 5 points for each buggy

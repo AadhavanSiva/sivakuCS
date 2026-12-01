@@ -11,8 +11,8 @@ removed (0 if there were none).
   no gaps. Messages from the same sender may sit side by side.
 - Then, **once**, after all the removals: if fewer than a quarter of the array's slots are in use
   (`size * 4 < senders.length`) and the array is longer than 10, replace it with an array half as long that holds the
-  same senders in the same order. Do this check once per call, even if no message was removed, and halve at most
-  once, even if the array is still less than a quarter full afterwards.
+  same senders in the same order. Halve at most once per call, even if the array is still less than a quarter full
+  afterwards.
 
 `Main.java` is read-only. Run it to try your method.
 
