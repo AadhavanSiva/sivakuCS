@@ -1,0 +1,9 @@
+{
+  "title": "Both ends of the line",
+  "points": 18,
+  "topics": ["Queues", "Linked lists", "Interfaces"],
+  "difficulty": "medium",
+  "editable": ["LinkedDeque.java"],
+  "readOnly": ["Main.java", "TwoEnded.java", "Node.java"],
+  "reference": "data"
+}

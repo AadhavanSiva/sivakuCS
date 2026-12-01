@@ -1,0 +1,13 @@
+{
+  "kind": "harness",
+  "timeLimitMs": 5000,
+  "cases": [
+    { "name": "Sample from the handout", "points": 0, "sample": true, "call": "sampleFromTheHandout" },
+    { "name": "Case 1", "points": 3, "call": "averageOfUnevenTotals" },
+    { "name": "Case 2", "points": 2, "call": "averageMore" },
+    { "name": "Case 3", "points": 3, "call": "longestTieGoesFirst" },
+    { "name": "Case 4", "points": 3, "call": "longestMore" },
+    { "name": "Case 5", "points": 3, "call": "shortestOfNoRuns" },
+    { "name": "Case 6", "points": 2, "call": "shortestMore" }
+  ]
+}

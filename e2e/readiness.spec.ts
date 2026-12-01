@@ -297,9 +297,9 @@ test("Midterm 4: every version feeds the one meter, and new is per question vers
   expect(r.slots[0].results.map((x) => x.isNew)).toEqual([true, false]);
   // A version's meter is its exam's.
   expect(examReadiness(medium1, history, NOW).expected).toBeCloseTo(r.expected, 10);
-  // Easy, Medium 2 and 3 and Hard 1 are complete too, and none of their questions has been served: the next attempt need not be all repeats.
+  // Easy, Medium 2 to 4 and Hard 1 are complete too, and none of their questions has been served: the next attempt need not be all repeats.
   expect(servedBefore(family, history)).toBe(false);
-  // Once attempts at Medium 2, Easy, Hard 1 and Medium 3 have served their questions (open over 2 minutes), every version has been.
+  // Once attempts at Medium 2, Easy, Hard 1, Medium 3 and Medium 4 have served their questions (open over 2 minutes), every version has been.
   const served = (id: string, n: string) => ({ id: n, examId: id, startedAt: NOW - DAY, submittedAt: NOW - DAY + 50 * 60_000, timed: true });
   const withMedium2 = { attempts: [...attempts, served("cs180/midterm-4/medium-2", "b3")], records };
   expect(servedBefore(family, withMedium2)).toBe(false);
@@ -307,7 +307,9 @@ test("Midterm 4: every version feeds the one meter, and new is per question vers
   expect(servedBefore(family, withEasy)).toBe(false);
   const withHard = { attempts: [...withEasy.attempts, served("cs180/midterm-4/hard-1", "b5")], records };
   expect(servedBefore(family, withHard)).toBe(false);
-  const all = { attempts: [...withHard.attempts, served("cs180/midterm-4/medium-3", "b6")], records };
+  const withMedium3 = { attempts: [...withHard.attempts, served("cs180/midterm-4/medium-3", "b6")], records };
+  expect(servedBefore(family, withMedium3)).toBe(false);
+  const all = { attempts: [...withMedium3.attempts, served("cs180/midterm-4/medium-4", "b7")], records };
   expect(servedBefore(family, all)).toBe(true);
   expect(getExam("cs180/midterm-4/hard-1")!.version).toMatchObject({ name: "hard-1", label: "Hard 1", difficulty: "hard" });
   expect(getExam("cs180/midterm-4/easy-1")!.version).toMatchObject({ name: "easy-1", label: "Easy", difficulty: "easy" });

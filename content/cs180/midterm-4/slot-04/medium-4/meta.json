@@ -1,0 +1,9 @@
+{
+  "title": "Leave the waitlist",
+  "points": 18,
+  "topics": ["Linked lists"],
+  "difficulty": "medium",
+  "editable": ["Waitlist.java"],
+  "readOnly": ["Main.java", "Node.java"],
+  "reference": "data"
+}

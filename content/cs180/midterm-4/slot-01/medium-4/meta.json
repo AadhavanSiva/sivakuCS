@@ -1,0 +1,9 @@
+{
+  "title": "Try it again",
+  "points": 16,
+  "topics": ["Agent loops", "Strings", "Exceptions"],
+  "difficulty": "medium",
+  "editable": ["Fixer.java"],
+  "readOnly": ["Main.java", "Model.java", "Tools.java"],
+  "reference": "agents"
+}

@@ -1,0 +1,9 @@
+{
+  "title": "Drop a player",
+  "points": 14,
+  "topics": ["Dynamic arrays"],
+  "difficulty": "medium",
+  "editable": ["Roster.java"],
+  "readOnly": ["Main.java"],
+  "reference": "data"
+}

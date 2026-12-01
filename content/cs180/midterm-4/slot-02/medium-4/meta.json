@@ -1,0 +1,9 @@
+{
+  "title": "Repair the agent's methods",
+  "points": 16,
+  "topics": ["Agent verification", "Arrays"],
+  "difficulty": "medium",
+  "editable": ["RunStats.java"],
+  "readOnly": ["Main.java"],
+  "reference": "data"
+}

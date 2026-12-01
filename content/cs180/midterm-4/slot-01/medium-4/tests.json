@@ -1,0 +1,16 @@
+{
+  "kind": "harness",
+  "timeLimitMs": 5000,
+  "cases": [
+    { "name": "Sample from the handout", "points": 0, "sample": true, "call": "sampleFromTheHandout" },
+    { "name": "Case 1", "points": 1, "call": "solvedAtOnce" },
+    { "name": "Case 2", "points": 2, "call": "worksFirstTime" },
+    { "name": "Case 3", "points": 2, "call": "retriesUntilItWorks" },
+    { "name": "Case 4", "points": 2, "call": "givesUpAfterMaxRetries" },
+    { "name": "Case 5", "points": 2, "call": "retriesUseSteps" },
+    { "name": "Case 6", "points": 1, "call": "noRetriesAllowed" },
+    { "name": "Case 7", "points": 2, "call": "sameRequestExactly" },
+    { "name": "Case 8", "points": 2, "call": "wholeTranscriptAndSteps" },
+    { "name": "Case 9", "points": 2, "call": "runTwice" }
+  ]
+}

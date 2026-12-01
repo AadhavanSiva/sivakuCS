@@ -69,7 +69,7 @@ test("a draft exam is for development only: off the exam list in production, and
     env.NODE_ENV = "production";
     expect(getOpenExam("cs180/midterm-4")?.id).toBe("cs180/midterm-4");
     expect(getOpenExam("cs180/midterm-4/medium-1")?.id).toBe("cs180/midterm-4/medium-1");
-    expect(getOpenExam("cs180/midterm-4/medium-4")).toBeUndefined();
+    expect(getOpenExam("cs180/midterm-4/hard-2")).toBeUndefined();
     expect(getOpenExam("cs180/midterm-3")?.id).toBe("cs180/midterm-3");
   } finally {
     env.NODE_ENV = before;

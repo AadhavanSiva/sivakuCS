@@ -1,0 +1,58 @@
+/** A TwoEnded kept as a doubly linked list: head is the front, tail the back. */
+public class LinkedDeque implements TwoEnded {
+    private Node head;
+    private Node tail;
+    private int size;
+
+    public boolean isEmpty() {
+        return size == 0;
+    }
+
+    public int size() {
+        return size;
+    }
+
+    /** @return the numbers from head to tail, following the next links */
+    public int[] toArray() {
+        int count = 0;
+        for (Node n = head; n != null; n = n.getNext()) {
+            count++;
+        }
+        int[] values = new int[count];
+        int i = 0;
+        for (Node n = head; n != null; n = n.getNext()) {
+            values[i] = n.getValue();
+            i++;
+        }
+        return values;
+    }
+
+    /** @return the numbers from tail to head, following the prev links */
+    public int[] toArrayBackwards() {
+        int count = 0;
+        for (Node n = tail; n != null; n = n.getPrev()) {
+            count++;
+        }
+        int[] values = new int[count];
+        int i = 0;
+        for (Node n = tail; n != null; n = n.getPrev()) {
+            values[i] = n.getValue();
+            i++;
+        }
+        return values;
+    }
+
+    public void addFirst(int value) {
+    }
+
+    public void addLast(int value) {
+    }
+
+    public int removeFirst() {
+        return 0;
+    }
+
+    public int removeLast() {
+        return 0;
+    }
+}

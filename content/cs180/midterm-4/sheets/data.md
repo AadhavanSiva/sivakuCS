@@ -11,6 +11,7 @@ s and t are Strings; a is an int array; x is a number.
 | `x / y`, `x % y` | Whole-number division (rounding toward zero) and remainder |
 | `s.split(" ")` | The parts of `s` between single spaces, as a `String[]` |
 | `s.charAt(i)` | The character at index `i` |
+| `s.substring(b, e)` | The characters from index `b` up to, not including, `e` |
 | `s.startsWith(t, i)` | Whether `t` appears in `s` starting at index `i` |
 | `(int) c` | The `char` `c` as a whole number, such as `(int) 'b'`; a `char` can be passed wherever an `int` is expected |
 | `s.length()` | The number of characters in `s` |

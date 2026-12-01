@@ -1,0 +1,9 @@
+{
+  "title": "Backspace",
+  "points": 18,
+  "topics": ["Stacks", "Strings"],
+  "difficulty": "medium",
+  "editable": ["Keystrokes.java"],
+  "readOnly": ["Main.java", "Stack.java", "LinkedStack.java"],
+  "reference": "data"
+}
