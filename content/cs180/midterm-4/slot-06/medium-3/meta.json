@@ -1,0 +1,9 @@
+{
+  "title": "A stack on two queues",
+  "points": 18,
+  "topics": ["Stacks", "Queues", "Interfaces"],
+  "difficulty": "medium",
+  "editable": ["QueueStack.java"],
+  "readOnly": ["Main.java", "NumberStack.java", "NumberQueue.java", "LinkedNumberQueue.java"],
+  "reference": "data"
+}

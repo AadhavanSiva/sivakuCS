@@ -1,0 +1,9 @@
+{
+  "title": "Couple a carriage",
+  "points": 18,
+  "topics": ["Linked lists"],
+  "difficulty": "medium",
+  "editable": ["Train.java"],
+  "readOnly": ["Main.java", "Node.java"],
+  "reference": "data"
+}

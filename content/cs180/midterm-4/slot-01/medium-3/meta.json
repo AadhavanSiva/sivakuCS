@@ -1,0 +1,9 @@
+{
+  "title": "Keep the window short",
+  "points": 16,
+  "topics": ["Agent loops", "ArrayList", "Strings"],
+  "difficulty": "medium",
+  "editable": ["Scribe.java"],
+  "readOnly": ["Main.java", "Model.java", "Tools.java"],
+  "reference": "agents"
+}

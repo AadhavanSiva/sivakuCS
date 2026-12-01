@@ -1,0 +1,9 @@
+{
+  "title": "Undo and redo",
+  "points": 18,
+  "topics": ["Stacks", "Exceptions"],
+  "difficulty": "medium",
+  "editable": ["Scoreboard.java"],
+  "readOnly": ["Main.java", "Stack.java", "LinkedStack.java"],
+  "reference": "data"
+}

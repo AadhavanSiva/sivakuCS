@@ -1,0 +1,9 @@
+{
+  "title": "Check the agent's code",
+  "points": 16,
+  "topics": ["Agent verification", "ArrayList", "Strings"],
+  "difficulty": "medium",
+  "editable": ["MergeGuard.java"],
+  "readOnly": ["Main.java"],
+  "reference": "agents"
+}

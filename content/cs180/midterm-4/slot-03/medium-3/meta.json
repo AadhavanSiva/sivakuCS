@@ -1,0 +1,9 @@
+{
+  "title": "Squeeze one in",
+  "points": 14,
+  "topics": ["Dynamic arrays", "Exceptions"],
+  "difficulty": "medium",
+  "editable": ["Shelf.java"],
+  "readOnly": ["Main.java"],
+  "reference": "data"
+}

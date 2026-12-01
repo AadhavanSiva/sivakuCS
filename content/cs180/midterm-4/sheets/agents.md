@@ -14,6 +14,8 @@ s and t are Strings; list is an ArrayList<String>; x is a number.
 | `s.substring(b, e)` | The characters from index `b` up to, not including, `e` |
 | `s.indexOf(t)` | The index of the first `t` in `s`, or -1 |
 | `s.indexOf(t, from)` | The index of the first `t` at or after index `from`, or -1 |
+| `s.contains(t)` | Whether `t` appears anywhere in `s` |
+| `s.trim()` | `s` without the spaces at its start and end |
 | `s.equals(t)` | Whether `s` and `t` have the same characters |
 | `s.isEmpty()` | Whether `s` has no characters |
 | `s.length()` | The number of characters in `s` |
